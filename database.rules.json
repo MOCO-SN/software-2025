@@ -100,6 +100,12 @@
         "size": {
           ".validate": "newData.isString() || newData.isNumber()"
         },
+        "releaseDate": {
+          ".validate": "newData.isString() || newData.isNumber()"
+        },
+        "releaseNotes": {
+          ".validate": "newData.isString() && newData.val().length <= 5000"
+        },
         "rating": {
           ".validate": "newData.isString() || newData.isNumber()"
         },

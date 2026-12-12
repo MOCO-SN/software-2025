@@ -24,15 +24,153 @@ export function getCategoryOptions(currentCategory) {
   return [...DEFAULT_CATEGORIES, { value: raw, label: raw }];
 }
 
+export const NO_RELEASE_INFO_TEXT = 'No release info available';
+const MAX_RELEASE_NOTES_LENGTH = 5000;
+const DATE_ONLY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseDateValue(raw) {
+  if (raw === null || raw === undefined || raw === '') return null;
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw) || raw <= 0) return null;
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  const str = String(raw).trim();
+  if (!str) return null;
+
+  // Parse date-only strings in local time so YYYY-MM-DD does not shift across UTC offsets.
+  const ymdMatch = str.match(DATE_ONLY_RE);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]);
+    const day = Number(ymdMatch[3]);
+    const d = new Date(year, month - 1, day);
+    if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+      return null;
+    }
+    return d;
+  }
+
+  if (/^\d{10,13}$/.test(str)) {
+    const num = Number(str);
+    const ms = str.length === 10 ? num * 1000 : num;
+    const d = new Date(ms);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function formatParsedDate(date) {
+  return date.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatIsoDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/** Format a releaseDate or timestamp into a human-readable date string, or empty string if invalid. */
+export function formatReleaseDate(rawDate) {
+  const parsed = parseDateValue(rawDate);
+  if (!parsed) return '';
+  return formatParsedDate(parsed);
+}
+
+/** Normalize an app releaseDate value to YYYY-MM-DD for HTML date inputs. */
+export function normalizeReleaseDateInput(rawDate) {
+  const parsed = parseDateValue(rawDate);
+  if (!parsed) return '';
+  return formatIsoDate(parsed);
+}
+
+/** Resolve unified release metadata (explicit releaseDate/releaseNotes with updatedAt/createdAt date fallback). */
+export function getAppReleaseInfo(app) {
+  const rawReleaseDate = String(app?.releaseDate ?? '').trim();
+  const releaseNotes = String(app?.releaseNotes ?? '').trim();
+
+  let formattedDate = '';
+  let isoDate = '';
+  let dateSource = null;
+  let dateSourceText = 'Release Date';
+  let dateShortPrefix = 'Released';
+
+  const explicitDate = parseDateValue(rawReleaseDate);
+  const updatedDate = parseDateValue(app?.updatedAt);
+  const createdDate = parseDateValue(app?.createdAt);
+
+  if (explicitDate) {
+    formattedDate = formatParsedDate(explicitDate);
+    isoDate = formatIsoDate(explicitDate);
+    dateSource = 'releaseDate';
+    dateSourceText = 'Release Date';
+    dateShortPrefix = 'Released';
+  } else if (rawReleaseDate) {
+    formattedDate = rawReleaseDate;
+    dateSource = 'releaseDate';
+    dateSourceText = 'Release Date';
+    dateShortPrefix = 'Released';
+  } else if (updatedDate) {
+    formattedDate = formatParsedDate(updatedDate);
+    isoDate = formatIsoDate(updatedDate);
+    dateSource = 'updatedAt';
+    dateSourceText = 'Last Updated';
+    dateShortPrefix = 'Updated';
+  } else if (createdDate) {
+    formattedDate = formatParsedDate(createdDate);
+    isoDate = formatIsoDate(createdDate);
+    dateSource = 'createdAt';
+    dateSourceText = 'Published';
+    dateShortPrefix = 'Published';
+  }
+
+  const hasReleaseDate = Boolean(formattedDate);
+  const hasReleaseNotes = Boolean(releaseNotes);
+  const hasAnyReleaseInfo = hasReleaseDate || hasReleaseNotes;
+
+  let cardSummary = NO_RELEASE_INFO_TEXT;
+  if (hasReleaseDate && hasReleaseNotes) {
+    cardSummary = `${formattedDate} • ${releaseNotes}`;
+  } else if (hasReleaseDate) {
+    cardSummary = `${dateShortPrefix} ${formattedDate}`;
+  } else if (hasReleaseNotes) {
+    cardSummary = releaseNotes;
+  }
+
+  return {
+    hasReleaseDate,
+    hasReleaseNotes,
+    hasAnyReleaseInfo,
+    formattedDate,
+    isoDate,
+    dateSource,
+    dateSourceText,
+    dateShortPrefix,
+    releaseNotes,
+    cardSummary,
+    fallbackText: NO_RELEASE_INFO_TEXT,
+  };
+}
+
 export function validateAppInput(fields) {
-  const name = (fields?.name || '').trim();
-  const description = (fields?.description || '').trim();
-  const iconUrl = (fields?.iconUrl || '').trim();
-  const apkUrl = (fields?.apkUrl || '').trim();
-  const category = (fields?.category || '').trim();
-  const developer = (fields?.developer || '').trim();
-  const version = (fields?.version || '').trim();
-  const size = (fields?.size || '').trim();
+  const name = String(fields?.name ?? '').trim();
+  const description = String(fields?.description ?? '').trim();
+  const iconUrl = String(fields?.iconUrl ?? '').trim();
+  const apkUrl = String(fields?.apkUrl ?? '').trim();
+  const category = String(fields?.category ?? '').trim();
+  const developer = String(fields?.developer ?? '').trim();
+  const version = String(fields?.version ?? '').trim();
+  const size = String(fields?.size ?? '').trim();
+  const releaseDate = String(fields?.releaseDate ?? '').trim();
+  const releaseNotes = String(fields?.releaseNotes ?? '').trim();
 
   if (!name) return { valid: false, error: 'Please enter the App Name.' };
   if (!description) return { valid: false, error: 'Please enter the App Description.' };
@@ -44,6 +182,12 @@ export function validateAppInput(fields) {
   }
   if (!isSafeHttpUrl(apkUrl)) {
     return { valid: false, error: 'APK URL must be a valid http:// or https:// URL.' };
+  }
+  if (releaseDate && !parseDateValue(releaseDate)) {
+    return { valid: false, error: 'Please enter a valid Release Date.' };
+  }
+  if (releaseNotes.length > MAX_RELEASE_NOTES_LENGTH) {
+    return { valid: false, error: `Release notes must be ${MAX_RELEASE_NOTES_LENGTH} characters or less.` };
   }
 
   return {
@@ -58,6 +202,8 @@ export function validateAppInput(fields) {
       developer,
       version,
       size,
+      releaseDate: releaseDate ? normalizeReleaseDateInput(releaseDate) : '',
+      releaseNotes,
     },
   };
 }

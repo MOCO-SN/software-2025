@@ -1,6 +1,7 @@
 .database.rules.json
 node_modules
 mocostore
+moco-player-f396a-default-rtdb-export.json
 mocostore.exe
 .env
 .env.*
