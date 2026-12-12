@@ -243,6 +243,9 @@
         "bio": {
           ".validate": "newData.isString() && newData.val().length <= 280"
         },
+        "gender": {
+          ".validate": "newData.isString() && (newData.val() == 'boy' || newData.val() == 'girl')"
+        },
         "website": {
           ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().length == 0 || newData.val().matches(/^https?:\\/\\/.+$/))"
         },

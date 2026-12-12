@@ -3,10 +3,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { EditAppDialog, UploadAppDialog } from '../components/AppDialogs';
 import EditProfileDialog from '../components/EditProfileDialog';
-import { isSafeHttpUrl, useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { appChildRef, appsRef, bugReportsRef, get, remove } from '../lib/firebase';
-import { getDeveloperProfileByUid } from '../lib/profileService';
+import { getAvatarByGender, getDeveloperProfileByUid } from '../lib/profileService';
 import { updatePageSeo } from '../lib/seo';
 
 const FALLBACK_ICON = '/assets/no_icon.gif';
@@ -33,7 +33,7 @@ function formatDate(ts) {
 }
 
 export default function DeveloperDashboardPage() {
-  const { user, logout } = useAuth();
+  const { user, userProfile, refreshUserProfile, logout } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -224,8 +224,7 @@ export default function DeveloperDashboardPage() {
 
   const displayName =
     profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Developer';
-  const avatarInitial = displayName.charAt(0).toUpperCase();
-  const profilePhoto = isSafeHttpUrl(profile?.photoUrl) ? profile.photoUrl.trim() : '';
+  const avatarSrc = getAvatarByGender(profile?.gender ?? userProfile?.gender);
 
   return (
     <Layout searchRedirectPath="/apps">
@@ -235,13 +234,12 @@ export default function DeveloperDashboardPage() {
             {/* Developer Header & Account Card */}
             <section className="dev-profile-banner">
               <div className="dev-profile-identity">
-                {profilePhoto ? (
-                  <img src={profilePhoto} alt={displayName} className="dev-profile-photo" />
-                ) : (
-                  <div className="dev-profile-avatar" aria-hidden="true">
-                    {avatarInitial}
-                  </div>
-                )}
+                <img
+                  src={avatarSrc}
+                  alt={displayName}
+                  id="dashProfileAvatarImg"
+                  className="dev-profile-photo"
+                />
                 <div className="dev-profile-meta">
                   <div className="dev-role-badge">
                     <i className="fas fa-code" /> Developer Dashboard
@@ -600,6 +598,7 @@ export default function DeveloperDashboardPage() {
         onClose={() => setEditProfileOpen(false)}
         onSaved={(savedProfile) => {
           setProfile(savedProfile);
+          refreshUserProfile(savedProfile);
           setMyApps((prev) =>
             prev.map((item) => ({
               ...item,

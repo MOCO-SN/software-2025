@@ -1,4 +1,5 @@
 import { isSafeHttpUrl } from '../context/AuthContext';
+import { GENDER_AVATARS, getAvatarByGender, normalizeGender } from './avatars';
 import {
   appChildRef,
   appsRef,
@@ -10,6 +11,8 @@ import {
   updateProfile,
   usernameRef,
 } from './firebase';
+
+export { GENDER_AVATARS, getAvatarByGender, normalizeGender };
 
 const USERNAME_RE = /^[a-z0-9][a-z0-9_-]{2,29}$/;
 const RESERVED_USERNAMES = new Set([
@@ -70,6 +73,12 @@ export function validateProfileInput(fields) {
   const website = (fields?.website || '').trim();
   const github = (fields?.github || '').trim();
   const photoUrl = (fields?.photoUrl || '').trim();
+  const rawGender = fields?.gender === undefined || fields?.gender === null ? '' : String(fields.gender).trim().toLowerCase();
+
+  if (rawGender && rawGender !== 'boy' && rawGender !== 'girl') {
+    return { valid: false, error: 'Please select a valid gender option (Boy or Girl).' };
+  }
+  const gender = rawGender === 'girl' ? 'girl' : 'boy';
 
   if (!displayName) {
     return { valid: false, error: 'Please enter a display name.' };
@@ -103,6 +112,7 @@ export function validateProfileInput(fields) {
       displayName,
       username: userCheck.username,
       bio,
+      gender,
       website,
       github,
       photoUrl,
@@ -137,6 +147,7 @@ export async function getDeveloperProfileByUsername(rawUsername) {
     username: normalized,
     displayName: normalized,
     bio: '',
+    gender: 'boy',
     website: '',
     github: '',
     photoUrl: '',
@@ -191,7 +202,7 @@ export async function saveDeveloperProfile(user, fields) {
     throw new Error(check.error);
   }
 
-  const { displayName, username, bio, website, github, photoUrl } = check.normalized;
+  const { displayName, username, bio, gender, website, github } = check.normalized;
 
   // Check username uniqueness before claiming
   const targetUserRef = usernameRef(username);
@@ -220,9 +231,10 @@ export async function saveDeveloperProfile(user, fields) {
     username,
     displayName,
     bio,
+    gender,
     website,
     github,
-    photoUrl,
+    photoUrl: '',
     updatedAt: Date.now(),
   };
 

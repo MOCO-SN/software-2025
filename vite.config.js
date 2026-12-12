@@ -5,9 +5,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: {
-      '/healthz': 'http://localhost:8080',
-    },
   },
   test: {
     environment: 'jsdom',

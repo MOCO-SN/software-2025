@@ -159,6 +159,16 @@
   flex-shrink: 0;
 }
 
+.nav-account-avatar-img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(0, 188, 212, 0.45);
+  background: var(--surface-subtle, #0f172a);
+}
+
 .nav-logout-icon-btn {
   width: 28px;
   height: 28px;

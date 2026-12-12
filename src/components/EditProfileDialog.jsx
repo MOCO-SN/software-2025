@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { isSafeHttpUrl } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import {
+  GENDER_AVATARS,
   checkUsernameAvailability,
+  getAvatarByGender,
+  normalizeGender,
   normalizeUsername,
   saveDeveloperProfile,
   validateUsername,
@@ -13,7 +15,7 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [gender, setGender] = useState('boy');
   const [website, setWebsite] = useState('');
   const [github, setGithub] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -25,7 +27,7 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
       setDisplayName(profile?.displayName || user?.displayName || user?.email?.split('@')[0] || '');
       setUsername(profile?.username || '');
       setBio(profile?.bio || '');
-      setPhotoUrl(profile?.photoUrl || '');
+      setGender(normalizeGender(profile?.gender));
       setWebsite(profile?.website || '');
       setGithub(profile?.github || '');
       setErrorMsg('');
@@ -93,7 +95,7 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
         displayName,
         username,
         bio,
-        photoUrl,
+        gender,
         website,
         github,
       });
@@ -108,8 +110,7 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
   };
 
   const previewSlug = normalizeUsername(username) || 'username';
-  const previewInitial = (displayName || 'D').trim().charAt(0).toUpperCase();
-  const hasPreviewPhoto = isSafeHttpUrl(photoUrl);
+  const previewAvatar = getAvatarByGender(gender);
 
   return (
     <div
@@ -150,13 +151,7 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
 
             <div className="editing-app-banner" style={{ marginBottom: 0 }}>
               <div className="editing-app-identity">
-                {hasPreviewPhoto ? (
-                  <img src={photoUrl.trim()} alt={displayName || 'Avatar'} />
-                ) : (
-                  <div className="dev-profile-avatar" style={{ width: '48px', height: '48px', fontSize: '18px' }}>
-                    {previewInitial}
-                  </div>
-                )}
+                <img src={previewAvatar} alt={displayName || 'Developer avatar'} id="editProfileAvatarPreview" />
                 <div className="editing-app-meta">
                   <strong>{displayName.trim() || 'Developer Name'}</strong>
                   <span>
@@ -241,16 +236,42 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
               </div>
 
               <div className="form-group">
-                <label htmlFor="editProfilePhotoUrl">
-                  <i className="fas fa-camera" /> Avatar Photo URL (Optional)
+                <label>
+                  <i className="fas fa-venus-mars" /> Gender &amp; Avatar *
                 </label>
-                <input
-                  type="url"
-                  id="editProfilePhotoUrl"
-                  placeholder="https://example.com/avatar.png"
-                  value={photoUrl}
-                  onChange={(e) => setPhotoUrl(e.target.value)}
-                />
+                <div className="gender-selector-grid" role="radiogroup" aria-label="Select gender avatar">
+                  <button
+                    type="button"
+                    id="editProfileGenderBoy"
+                    role="radio"
+                    aria-checked={gender === 'boy'}
+                    className={`gender-option-card${gender === 'boy' ? ' selected' : ''}`}
+                    onClick={() => setGender('boy')}
+                  >
+                    <img src={GENDER_AVATARS.boy} alt="Boy avatar" className="gender-option-avatar" />
+                    <div className="gender-option-info">
+                      <strong>Boy</strong>
+                      <span>Animated male dev avatar</span>
+                    </div>
+                    <i className={`fas ${gender === 'boy' ? 'fa-check-circle' : 'fa-circle'} gender-option-check`} />
+                  </button>
+
+                  <button
+                    type="button"
+                    id="editProfileGenderGirl"
+                    role="radio"
+                    aria-checked={gender === 'girl'}
+                    className={`gender-option-card${gender === 'girl' ? ' selected' : ''}`}
+                    onClick={() => setGender('girl')}
+                  >
+                    <img src={GENDER_AVATARS.girl} alt="Girl avatar" className="gender-option-avatar" />
+                    <div className="gender-option-info">
+                      <strong>Girl</strong>
+                      <span>Animated female dev avatar</span>
+                    </div>
+                    <i className={`fas ${gender === 'girl' ? 'fa-check-circle' : 'fa-circle'} gender-option-check`} />
+                  </button>
+                </div>
               </div>
 
               <div className="form-row">

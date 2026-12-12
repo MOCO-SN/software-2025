@@ -4,12 +4,15 @@ import {
   createUserWithEmailAndPassword,
   googleProvider,
   onAuthStateChanged,
+  onValue,
+  profileChildRef,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
 } from '../lib/firebase';
+import { getAvatarByGender, normalizeGender } from '../lib/avatars';
 
 const AuthContext = createContext(null);
 
@@ -64,15 +67,46 @@ export function isSafeHttpUrl(rawUrl) {
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [userProfile, setUserProfile] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser || null);
+      if (!nextUser) {
+        setUserProfile(null);
+      }
       setAuthLoading(false);
     });
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUserProfile(null);
+      return undefined;
+    }
+
+    const unsubscribe = onValue(
+      profileChildRef(user.uid),
+      (snapshot) => {
+        const val = snapshot.val();
+        setUserProfile(val && typeof val === 'object' ? { uid: user.uid, ...val } : null);
+      },
+      () => {
+        setUserProfile(null);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid]);
+
+  const refreshUserProfile = useCallback((nextProfile) => {
+    setUserProfile(nextProfile || null);
+  }, []);
+
+  const userGender = normalizeGender(userProfile?.gender);
+  const userAvatar = getAvatarByGender(userGender);
 
   const signInWithEmail = useCallback(async (email, password) => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -105,6 +139,10 @@ export function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{
         user,
+        userProfile,
+        userGender,
+        userAvatar,
+        refreshUserProfile,
         authLoading,
         signInWithEmail,
         signUpWithEmail,

@@ -7,7 +7,7 @@ import { AuthProvider, getSafeRedirectPath, isSafeHttpUrl } from '../context/Aut
 import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { hashAccessCode } from '../lib/hash';
-import { validateProfileInput, validateUsername } from '../lib/profileService';
+import { getAvatarByGender, validateProfileInput, validateUsername } from '../lib/profileService';
 import * as firebaseLib from '../lib/firebase';
 
 let currentMockUser = null;
@@ -53,9 +53,10 @@ const initialMockProfiles = {
     username: 'mocoteam',
     displayName: 'Moco Team',
     bio: 'Building clean Android tools for developers.',
+    gender: 'girl',
     website: 'https://mocosn.in',
     github: 'https://github.com/mocoteam',
-    photoUrl: 'https://example.com/moco-avatar.png',
+    photoUrl: '',
     updatedAt: 1700000060000,
   },
 };
@@ -220,6 +221,9 @@ vi.mock('../lib/firebase', () => {
             },
           })
         );
+      } else if (target?._path?.startsWith('profiles/')) {
+        const uid = target._path.replace('profiles/', '');
+        cb(makeSnapshot(mockProfiles[uid] || null));
       } else {
         cb(makeSnapshot({}));
       }
@@ -282,6 +286,18 @@ describe('Security & validation helpers', () => {
     });
     expect(badUrl.valid).toBe(false);
     expect(badUrl.error).toMatch(/Website URL/i);
+
+    expect(getAvatarByGender('boy')).toBe('/assets/boy.gif');
+    expect(getAvatarByGender('girl')).toBe('/assets/girl.gif');
+    expect(getAvatarByGender(null)).toBe('/assets/boy.gif');
+
+    const badGender = validateProfileInput({
+      displayName: 'Sachin',
+      username: 'sachin',
+      gender: 'invalid',
+    });
+    expect(badGender.valid).toBe(false);
+    expect(badGender.error).toMatch(/gender/i);
   });
 });
 
@@ -601,12 +617,14 @@ describe('MocoStore React pages, auth, and routes', () => {
     renderAt('/dashboard');
 
     await screen.findAllByText('Moco Runner');
+    expect(document.getElementById('dashProfileAvatarImg')).toHaveAttribute('src', '/assets/boy.gif');
 
     const editProfileBtn = document.getElementById('dashEditProfileBtn');
     expect(editProfileBtn).toBeInTheDocument();
     fireEvent.click(editProfileBtn);
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(document.getElementById('editProfileAvatarPreview')).toHaveAttribute('src', '/assets/boy.gif');
 
     fireEvent.change(document.getElementById('editProfileDisplayName'), {
       target: { value: 'Sachin Patel' },
@@ -614,6 +632,8 @@ describe('MocoStore React pages, auth, and routes', () => {
     fireEvent.change(document.getElementById('editProfileUsername'), {
       target: { value: 'sachinpatel' },
     });
+    fireEvent.click(document.getElementById('editProfileGenderGirl'));
+    expect(document.getElementById('editProfileAvatarPreview')).toHaveAttribute('src', '/assets/girl.gif');
     fireEvent.change(document.getElementById('editProfileBio'), {
       target: { value: 'Android indie developer & creator of Moco Runner.' },
     });
@@ -629,6 +649,9 @@ describe('MocoStore React pages, auth, and routes', () => {
     const publicLink = await screen.findByRole('link', { name: /\/dev\/sachinpatel/i });
     expect(publicLink).toHaveAttribute('href', '/dev/sachinpatel');
     expect(mockUsernames.sachinpatel).toBe('user-1');
+    expect(mockProfiles['user-1'].gender).toBe('girl');
+    expect(document.getElementById('dashProfileAvatarImg')).toHaveAttribute('src', '/assets/girl.gif');
+    expect(document.querySelector('.nav-account-avatar-img')).toHaveAttribute('src', '/assets/girl.gif');
     expect(mockApps.app1.ownerUsername).toBe('sachinpatel');
   });
 
@@ -678,6 +701,15 @@ describe('MocoStore React pages, auth, and routes', () => {
   it('renders public /dev/:username profile page without top nav and links developer from app detail page', async () => {
     const devView = renderAt('/dev/mocoteam');
     expect(await screen.findByRole('heading', { name: 'Moco Team' })).toBeInTheDocument();
+    expect(document.getElementById('publicDevAvatarImg')).toHaveAttribute('src', '/assets/girl.gif');
+    expect(document.querySelector('.dev-showcase-card')).toBeInTheDocument();
+    expect(screen.getByLabelText('Verified Developer')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Get In Touch/i })).toHaveAttribute('href', 'https://mocosn.in');
+    expect(screen.getByRole('link', { name: /GitHub profile/i })).toHaveAttribute(
+      'href',
+      'https://github.com/mocoteam'
+    );
+    expect(screen.getByRole('button', { name: /Share Profile/i })).toBeInTheDocument();
     expect(document.querySelector('header.header')).not.toBeInTheDocument();
     expect(document.getElementById('navList')).not.toBeInTheDocument();
     expect(document.body).toHaveClass('no-top-navbar');

@@ -5,7 +5,7 @@ import AppCard from '../components/AppCard';
 import { isSafeHttpUrl, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { appsRef, get } from '../lib/firebase';
-import { getDeveloperProfileByUsername, normalizeUsername } from '../lib/profileService';
+import { getAvatarByGender, getDeveloperProfileByUsername, normalizeUsername } from '../lib/profileService';
 import { updatePageSeo } from '../lib/seo';
 
 export default function DeveloperProfilePage() {
@@ -110,8 +110,7 @@ export default function DeveloperProfilePage() {
   };
 
   const displayName = profile?.displayName || profile?.username || 'Developer';
-  const avatarInitial = displayName.charAt(0).toUpperCase();
-  const safePhoto = isSafeHttpUrl(profile?.photoUrl) ? profile.photoUrl.trim() : '';
+  const avatarSrc = getAvatarByGender(profile?.gender);
   const safeWebsite = isSafeHttpUrl(profile?.website) ? profile.website.trim() : '';
   const safeGithub = isSafeHttpUrl(profile?.github) ? profile.github.trim() : '';
   const isOwner = Boolean(user?.uid && profile?.uid && user.uid === profile.uid);
@@ -139,70 +138,124 @@ export default function DeveloperProfilePage() {
               </Link>
             </div>
           ) : (
-            <div className="dev-dashboard" id="publicDevProfile">
-              <section className="dev-profile-banner">
-                <div className="dev-profile-identity">
-                  {safePhoto ? (
-                    <img src={safePhoto} alt={displayName} className="dev-profile-photo" />
-                  ) : (
-                    <div className="dev-profile-avatar" aria-hidden="true">
-                      {avatarInitial}
-                    </div>
-                  )}
+            <div className="dev-showcase-layout" id="publicDevProfile">
+              <aside className="dev-showcase-aside" aria-label="Developer Profile Card">
+                <article className="dev-showcase-card">
+                    <img
+                      src={avatarSrc}
+                      alt={displayName}
+                      id="publicDevAvatarImg"
+                      className="dev-showcase-bg"
+                    />
+                    <div className="dev-showcase-scrim" aria-hidden="true" />
 
-                  <div className="dev-profile-meta">
-                    <div className="dev-role-badge">
-                      <i className="fas fa-check-circle" /> Verified Developer
-                    </div>
-                    <h1 id="publicDevName">{displayName}</h1>
-                    <p className="dev-public-handle">@{profile.username}</p>
-                    {profile.bio && <p className="dev-public-bio">{profile.bio}</p>}
+                    <div className="dev-showcase-content">
+                      <div className="dev-showcase-title-row">
+                        <h1 id="publicDevName">{displayName}</h1>
+                        <span
+                          className="dev-verified-check"
+                          title="Verified Developer"
+                          aria-label="Verified Developer"
+                        >
+                          <i className="fas fa-check" />
+                        </span>
+                      </div>
+                      <p className="dev-showcase-handle">@{profile.username}</p>
 
-                    {(safeWebsite || safeGithub) && (
-                      <div className="dev-public-socials">
-                        {safeWebsite && (
-                          <a href={safeWebsite} target="_blank" rel="noopener noreferrer" className="btn-pill-sm">
-                            <i className="fas fa-globe" /> Website
+                      <p className="dev-showcase-bio">
+                        {profile.bio || 'Building quality Android apps and tools on MocoStore.'}
+                      </p>
+
+                      <div className="dev-showcase-stats" aria-label="Developer Stats">
+                        <div className="dev-showcase-stat">
+                          <strong>{stats.totalApps}</strong>
+                          <span>{stats.totalApps === 1 ? 'App' : 'Apps'}</span>
+                        </div>
+                        <div className="dev-showcase-divider" aria-hidden="true" />
+                        <div className="dev-showcase-stat">
+                          <strong>{stats.totalViews.toLocaleString()}</strong>
+                          <span>Downloads</span>
+                        </div>
+                        <div className="dev-showcase-divider" aria-hidden="true" />
+                        <div className="dev-showcase-stat">
+                          <strong>
+                            {stats.totalLikes.toLocaleString()}{' '}
+                            <i className="fas fa-star dev-showcase-star" aria-hidden="true" />
+                          </strong>
+                          <span>Likes</span>
+                        </div>
+                      </div>
+
+                      <div className="dev-showcase-actions">
+                        {safeWebsite ? (
+                          <a
+                            href={safeWebsite}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="dev-showcase-cta-pill"
+                          >
+                            <i className="fas fa-globe" /> Get In Touch
                           </a>
-                        )}
-                        {safeGithub && (
-                          <a href={safeGithub} target="_blank" rel="noopener noreferrer" className="btn-pill-sm">
+                        ) : safeGithub ? (
+                          <a
+                            href={safeGithub}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="dev-showcase-cta-pill"
+                          >
                             <i className="fab fa-github" /> GitHub
                           </a>
+                        ) : (
+                          <button
+                            type="button"
+                            className="dev-showcase-cta-pill"
+                            onClick={handleShareProfile}
+                          >
+                            <i className="fas fa-share-alt" /> Share Profile
+                          </button>
+                        )}
+
+                        {safeWebsite && safeGithub && (
+                          <a
+                            href={safeGithub}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="dev-showcase-circle-btn"
+                            aria-label="GitHub profile"
+                            title="GitHub"
+                          >
+                            <i className="fab fa-github" />
+                          </a>
+                        )}
+
+                        {(safeWebsite || safeGithub) && (
+                          <button
+                            type="button"
+                            className="dev-showcase-circle-btn"
+                            onClick={handleShareProfile}
+                            aria-label="Share Profile"
+                            title="Share Profile"
+                          >
+                            <i className="fas fa-bookmark" />
+                          </button>
+                        )}
+
+                        {isOwner && (
+                          <Link
+                            to="/dashboard"
+                            className="dev-showcase-circle-btn"
+                            aria-label="Manage in Dashboard"
+                            title="Manage in Dashboard"
+                          >
+                            <i className="fas fa-sliders-h" />
+                          </Link>
                         )}
                       </div>
-                    )}
-                  </div>
-                </div>
+                    </div>
+                  </article>
+              </aside>
 
-                <div className="dev-profile-actions">
-                  <button type="button" className="btn-pill-sm" onClick={handleShareProfile}>
-                    <i className="fas fa-share-alt" /> Share Profile
-                  </button>
-                  {isOwner && (
-                    <Link to="/dashboard" className="btn-pill-sm primary">
-                      <i className="fas fa-tachometer-alt" /> Manage in Dashboard
-                    </Link>
-                  )}
-                </div>
-              </section>
-
-              <section className="bug-stats-grid" aria-label="Developer Stats">
-                <div className="bug-stat-card">
-                  <span className="bug-stat-label">Published Apps</span>
-                  <strong className="bug-stat-value">{stats.totalApps}</strong>
-                </div>
-                <div className="bug-stat-card open">
-                  <span className="bug-stat-label">Total Downloads / Views</span>
-                  <strong className="bug-stat-value">{stats.totalViews.toLocaleString()}</strong>
-                </div>
-                <div className="bug-stat-card closed">
-                  <span className="bug-stat-label">Total Likes</span>
-                  <strong className="bug-stat-value">{stats.totalLikes.toLocaleString()}</strong>
-                </div>
-              </section>
-
-              <section className="dev-panel-card">
+              <section className="dev-panel-card dev-showcase-apps">
                 <div className="dev-panel-header">
                   <h2>
                     <i className="fas fa-mobile-alt" /> Apps by {displayName}

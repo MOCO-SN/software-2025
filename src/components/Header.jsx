@@ -16,7 +16,7 @@ export default function Header({
   const [localSearch, setLocalSearch] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, userAvatar, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -97,7 +97,6 @@ export default function Header({
   const isLoginActive = pathname === '/login' || pathname === '/login.html';
 
   const accountLabel = user?.displayName || user?.email?.split('@')[0] || 'Account';
-  const accountInitial = accountLabel.charAt(0).toUpperCase();
   const isDark = theme === 'dark';
 
   return (
@@ -152,9 +151,11 @@ export default function Header({
             {user ? (
               <div className="nav-account-pill" title={user.email || accountLabel}>
                 <Link to="/dashboard" className="nav-account-link">
-                  <span className="nav-account-avatar" aria-hidden="true">
-                    {accountInitial}
-                  </span>
+                  <img
+                    src={userAvatar}
+                    alt={accountLabel}
+                    className="nav-account-avatar-img"
+                  />
                   <span className="nav-account-name">{accountLabel}</span>
                 </Link>
                 <button
@@ -253,9 +254,11 @@ export default function Header({
                   className="nav-drawer-account-link"
                   onClick={() => setMenuOpen(false)}
                 >
-                  <span className="nav-account-avatar" aria-hidden="true">
-                    {accountInitial}
-                  </span>
+                  <img
+                    src={userAvatar}
+                    alt={accountLabel}
+                    className="nav-account-avatar-img"
+                  />
                   <span>{accountLabel}</span>
                 </Link>
                 <button type="button" className="nav-drawer-logout-btn" onClick={handleLogout}>
