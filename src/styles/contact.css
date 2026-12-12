@@ -1,0 +1,32 @@
+.contact-messages-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.contact-message-card {
+  background: rgba(0, 188, 212, 0.04);
+  border: 1px solid rgba(0, 188, 212, 0.16);
+  border-radius: var(--radius-sm);
+  padding: 16px 18px;
+  transition: var(--transition);
+}
+
+.contact-message-card:hover {
+  border-color: rgba(0, 188, 212, 0.35);
+  transform: translateY(-2px);
+}
+
+.contact-message-card p {
+  margin: 4px 0;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.contact-timestamp {
+  font-size: 12px !important;
+  color: var(--text-secondary) !important;
+  text-align: right;
+  margin-top: 8px !important;
+}

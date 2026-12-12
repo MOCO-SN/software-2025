@@ -3,10 +3,11 @@
     "sliders": {
       ".read": true,
       ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".indexOn": ["position"],
       "$sliderId": {
         ".validate": "newData.hasChildren(['imageUrl', 'active', 'position'])",
         "imageUrl": {
-          ".validate": "newData.isString()"
+          ".validate": "newData.isString() && newData.val().length > 0"
         },
         "active": {
           ".validate": "newData.isBoolean()"
@@ -19,7 +20,47 @@
 
     "updates": {
       ".read": true,
-      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'"
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".indexOn": ["updatedAt", "createdAt", "active"],
+      "$updateId": {
+        ".validate": "newData.child('version').exists() || newData.child('title').exists()",
+        "title": {
+          ".validate": "newData.isString()"
+        },
+        "subtitle": {
+          ".validate": "newData.isString()"
+        },
+        "version": {
+          ".validate": "newData.isString() || newData.isNumber()"
+        },
+        "fileSize": {
+          ".validate": "newData.isString() || newData.isNumber()"
+        },
+        "active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "changes": {
+          ".validate": "newData.isString() || newData.hasChildren()"
+        },
+        "patchNotes": {
+          ".validate": "newData.isString() || newData.hasChildren()"
+        },
+        "downloadUrl": {
+          ".validate": "newData.isString()"
+        },
+        "imageUrl": {
+          ".validate": "newData.isString()"
+        },
+        "releaseDate": {
+          ".validate": "newData.isString() || newData.isNumber()"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() || newData.isString()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber() || newData.isString()"
+        }
+      }
     },
 
     "admins": {
@@ -31,8 +72,9 @@
 
     "apps": {
       ".read": true,
-      ".write": true,
+      ".indexOn": ["category", "createdAt", "updatedAt", "likes", "views", "ownerUid", "ownerUsername"],
       "$appId": {
+        ".write": "auth != null && (root.child('admins').child(auth.uid).child('role').val() == 'admin' || (!data.exists() && newData.child('ownerUid').val() == auth.uid) || (data.exists() && data.child('ownerUid').val() == auth.uid && (!newData.exists() || newData.child('ownerUid').val() == auth.uid)))",
         ".validate": "newData.hasChildren(['name', 'description', 'iconUrl', 'apkUrl'])",
         "name": {
           ".validate": "newData.isString() && newData.val().length > 0"
@@ -53,16 +95,33 @@
           ".validate": "newData.isString()"
         },
         "version": {
-          ".validate": "newData.isString()"
+          ".validate": "newData.isString() || newData.isNumber()"
         },
         "size": {
-          ".validate": "newData.isString()"
+          ".validate": "newData.isString() || newData.isNumber()"
+        },
+        "rating": {
+          ".validate": "newData.isString() || newData.isNumber()"
         },
         "views": {
+          ".write": true,
           ".validate": "newData.isNumber()"
         },
         "likes": {
+          ".write": true,
           ".validate": "newData.isNumber()"
+        },
+        "ownerUid": {
+          ".validate": "newData.isString() && newData.val().length > 0"
+        },
+        "ownerEmail": {
+          ".validate": "newData.isString()"
+        },
+        "ownerName": {
+          ".validate": "newData.isString()"
+        },
+        "ownerUsername": {
+          ".validate": "newData.isString() && (newData.val().length == 0 || newData.val().matches(/^[a-z0-9][a-z0-9_-]{2,29}$/))"
         },
         "accessCodeHash": {
           ".validate": "newData.isString() && newData.val().length == 64"
@@ -78,8 +137,9 @@
 
     "bugReports": {
       ".read": true,
-      ".write": true,
+      ".indexOn": ["status", "createdAt", "severity", "type"],
       "$reportId": {
+        ".write": "!data.exists() || (auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin')",
         ".validate": "newData.hasChildren(['title', 'type', 'description', 'status'])",
         "title": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
@@ -117,6 +177,92 @@
         "closedAt": {
           ".validate": "newData.isNumber()"
         }
+      }
+    },
+
+    "patches": {
+      ".read": true,
+      ".write": "auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin'",
+      ".indexOn": ["version", "updatedAt"],
+      "$patchId": {
+        ".validate": "newData.hasChildren(['version', 'url'])",
+        "version": {
+          ".validate": "newData.isNumber()"
+        },
+        "url": {
+          ".validate": "newData.isString() && newData.val().length > 0"
+        },
+        "enabled": {
+          ".validate": "newData.isBoolean()"
+        },
+        "description": {
+          ".validate": "newData.isString()"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+
+    "contactMessages": {
+      ".read": true,
+      ".indexOn": ["timestamp"],
+      "$msgId": {
+        ".write": "!data.exists() || (auth != null && root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+        ".validate": "newData.hasChildren(['name', 'email', 'message'])",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "email": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 200"
+        },
+        "message": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 2000"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+
+    "profiles": {
+      ".read": true,
+      ".indexOn": ["username"],
+      "$uid": {
+        ".write": "auth != null && (auth.uid == $uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')",
+        ".validate": "newData.hasChildren(['uid', 'username', 'displayName'])",
+        "uid": {
+          ".validate": "newData.isString() && newData.val() == $uid"
+        },
+        "username": {
+          ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 30 && newData.val().matches(/^[a-z0-9][a-z0-9_-]{2,29}$/) && root.child('usernames').child(newData.val()).val() == $uid"
+        },
+        "displayName": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "bio": {
+          ".validate": "newData.isString() && newData.val().length <= 280"
+        },
+        "website": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().length == 0 || newData.val().matches(/^https?:\\/\\/.+$/))"
+        },
+        "github": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().length == 0 || newData.val().matches(/^https?:\\/\\/.+$/))"
+        },
+        "photoUrl": {
+          ".validate": "newData.isString() && newData.val().length <= 500 && (newData.val().length == 0 || newData.val().matches(/^https?:\\/\\/.+$/))"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      }
+    },
+
+    "usernames": {
+      ".read": true,
+      "$username": {
+        ".write": "auth != null && ((!data.exists() && newData.val() == auth.uid) || (data.exists() && (data.val() == auth.uid || root.child('admins').child(auth.uid).child('role').val() == 'admin')))",
+        ".validate": "!newData.exists() || ($username.matches(/^[a-z0-9][a-z0-9_-]{2,29}$/) && $username != 'admin' && $username != 'api' && $username != 'app' && $username != 'apps' && $username != 'assets' && $username != 'bugreport' && $username != 'bugreports' && $username != 'contact' && $username != 'dashboard' && $username != 'dev' && $username != 'login' && $username != 'null' && $username != 'root' && $username != 'undefined' && $username != 'upload' && newData.isString() && newData.val() == auth.uid)"
       }
     }
   }

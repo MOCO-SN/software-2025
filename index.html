@@ -4,39 +4,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  
+
   <!-- Primary Meta Tags for SEO -->
-  <title>MocoStore – Download Android Apps & Games APK Safely</title>
+  <title>MocoStore – Download Android Apps &amp; Games APK Safely</title>
   <meta name="title" content="MocoStore – Download Android Apps & Games APK Safely" />
-  <meta name="description" content="Discover, explore, and download top Android APK games and apps for free. Safe, fast, malware-free APK downloads with direct download links on MocoStore." />
+  <meta name="description" id="metaDescription" content="Discover, explore, and download top Android APK games and apps for free. Safe, fast, malware-free APK downloads with direct download links on MocoStore." />
   <meta name="keywords" content="Android app store, APK download, free android games, android apps, safe apk, download apk, direct apk download, MocoStore" />
   <meta name="author" content="Sachin Patel" />
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
-  <link rel="canonical" href="https://software.mocosn.in/" />
+  <meta name="robots" id="metaRobots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <link rel="canonical" id="metaCanonical" href="https://software.mocosn.in/" />
   <meta name="theme-color" content="#00bcd4" />
 
   <!-- Favicon & PWA Icons -->
-  <link rel="icon" type="image/jpeg" href="icon.gif" />
-  <link rel="apple-touch-icon" href="icon.gif" />
-  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/jpeg" href="/icon.gif" />
+  <link rel="apple-touch-icon" href="/icon.gif" />
+  <link rel="manifest" href="/manifest.json" />
 
   <!-- Open Graph / Facebook / WhatsApp -->
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="en_US" />
-  <meta property="og:url" content="https://software.mocosn.in/" />
+  <meta property="og:url" id="ogUrl" content="https://software.mocosn.in/" />
   <meta property="og:site_name" content="MocoStore" />
-  <meta property="og:title" content="MocoStore – Download Android Apps & Games APK Safely" />
-  <meta property="og:description" content="Discover, explore, and download top Android APK games and apps for free. Safe, fast, malware-free APK downloads on MocoStore." />
-  <meta property="og:image" content="https://software.mocosn.in/icon.gif" />
+  <meta property="og:title" id="ogTitle" content="MocoStore – Download Android Apps & Games APK Safely" />
+  <meta property="og:description" id="ogDescription" content="Discover, explore, and download top Android APK games and apps for free. Safe, fast, malware-free APK downloads on MocoStore." />
+  <meta property="og:image" id="ogImage" content="https://software.mocosn.in/icon.gif" />
   <meta property="og:image:width" content="1080" />
   <meta property="og:image:height" content="1080" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:url" content="https://software.mocosn.in/" />
-  <meta name="twitter:title" content="MocoStore – Download Android Apps & Games APK Safely" />
-  <meta name="twitter:description" content="Discover and download the best Android apps and games safely and fast on MocoStore." />
-  <meta name="twitter:image" content="https://software.mocosn.in/icon.gif" />
+  <meta name="twitter:url" id="twitterUrl" content="https://software.mocosn.in/" />
+  <meta name="twitter:title" id="twitterTitle" content="MocoStore – Download Android Apps & Games APK Safely" />
+  <meta name="twitter:description" id="twitterDescription" content="Discover and download the best Android apps and games safely and fast on MocoStore." />
+  <meta name="twitter:image" id="twitterImage" content="https://software.mocosn.in/icon.gif" />
 
   <!-- Structured Data (JSON-LD) for Google Rich Results -->
   <script type="application/ld+json">
@@ -79,145 +79,13 @@
   <!-- Fonts & Icons -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap"
-    rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
-  <!-- Custom CSS -->
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/responsive.css" />
-  <link rel="stylesheet" href="css/cards.css" />
-  <link rel="stylesheet" href="css/animations.css" />
 </head>
 
 <body>
-
-  <!-- ====== HEADER ====== -->
-  <header class="header glass">
-    <div class="container header-inner">
-      <a href="index.html" class="logo">
-        <img src="icon.gif" alt="MocoStore" class="logo-icon" />
-        <span class="logo-text">Moco<span>Store</span></span>
-      </a>
-      <nav class="nav">
-        <ul class="nav-list" id="navList">
-          <li class="nav-drawer-header">
-            <div class="logo">
-              <img src="icon.gif" alt="MocoStore" class="logo-icon" />
-              <span class="logo-text">Moco<span>Store</span></span>
-            </div>
-            <button class="nav-close-btn" id="navCloseBtn" aria-label="Close menu">
-              <i class="fas fa-times"></i>
-            </button>
-          </li>
-          <li><a href="index.html" class="active"><i class="fas fa-home"></i> Home</a></li>
-          <li><a href="apps.html"><i class="fas fa-th-large"></i> All Apps</a></li>
-          <li><a href="upload.html" target="_blank"><i class="fas fa-plus-circle"></i> List Your App</a></li>
-          <li><a href="bugreport.html"><i class="fas fa-bug"></i> Bug Report</a></li>
-        </ul>
-        <div class="nav-search">
-          <input type="text" id="searchInput" placeholder="Search apps..." />
-          <button id="searchBtn" aria-label="Search"><i class="fas fa-search"></i></button>
-        </div>
-        <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu"><i class="fas fa-bars"></i></button>
-      </nav>
-    </div>
-  </header>
-  <div class="nav-backdrop" id="navBackdrop"></div>
-
-  <!-- ====== HERO BANNER ====== -->
-  <section class="hero">
-    <div class="container">
-      <div class="hero-slider" id="heroSlider">
-        <!-- slides injected by JS -->
-      </div>
-    </div>
-  </section>
-
-  <!-- ====== CATEGORY FILTER ====== -->
-  <section class="categories">
-    <div class="container">
-      <div class="category-filter" id="categoryFilter">
-        <button class="cat-btn active" data-category="all">All</button>
-        <button class="cat-btn" data-category="games">Games</button>
-        <button class="cat-btn" data-category="social">Social</button>
-        <button class="cat-btn" data-category="tools">Tools</button>
-        <button class="cat-btn" data-category="entertainment">Entertainment</button>
-        <button class="cat-btn" data-category="education">Education</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ====== TRENDING APPS ====== -->
-  <section class="section trending">
-    <div class="container">
-      <div class="section-header">
-        <h2><i class="fas fa-fire"></i> Trending Apps</h2>
-        <a href="apps.html?sort=trending" class="view-all">View All <i class="fas fa-arrow-right"></i></a>
-      </div>
-      <div class="app-grid" id="trendingGrid">
-        <!-- skeleton loading will appear here -->
-      </div>
-    </div>
-  </section>
-
-  <!-- ====== LATEST APPS ====== -->
-  <section class="section latest">
-    <div class="container">
-      <div class="section-header">
-        <h2><i class="fas fa-star"></i> Latest Apps</h2>
-        <a href="apps.html?sort=latest" class="view-all">View All <i class="fas fa-arrow-right"></i></a>
-      </div>
-      <div class="app-grid" id="appGallery">
-        <!-- skeleton loading -->
-      </div>
-    </div>
-  </section>
-
-  <!-- ====== FOOTER ====== -->
-  <footer class="footer glass">
-    <div class="container footer-inner">
-      <div class="footer-brand">
-        <div class="footer-logo-row">
-          <img src="icon.gif" alt="MocoStore" class="footer-icon" />
-          <span>MocoStore</span>
-        </div>
-        <p>Discover the best Android apps. Download safely &amp; fast.</p>
-        <div class="social-links">
-          <a href="https://mocosn.in" target="_blank" rel="noopener noreferrer" aria-label="GitHub"><i class="fab fa-github"></i></a>
-          <a href="https://mocosn.in" target="_blank" rel="noopener noreferrer" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
-          <a href="https://mocosn.in" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><i class="fab fa-youtube"></i></a>
-        </div>
-      </div>
-      <div class="footer-links">
-        <h4>Quick Links</h4>
-        <ul>
-          <li><a href="index.html">Home</a></li>
-          <li><a href="apps.html">All Apps</a></li>
-          <li><a href="upload.html">List Your App</a></li>
-          <li><a href="bugreport.html">Bug Report</a></li>
-        </ul>
-      </div>
-      <div class="footer-credit">
-        <p>Developed with ❤️ by <strong>Sachin Patel</strong></p>
-        <p>EC(VLSI), Bihar Engineering University, Patna</p>
-        <p>&copy; 2026 MocoStore. MIT License</p>
-      </div>
-    </div>
-  </footer>
-
-  <!-- Firebase SDKs -->
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
-
-  <!-- Custom JS -->
-  <script src="js/firebase.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/index.js"></script>
-  <script src="js/slider.js"></script>
-  <script src="js/search.js"></script>
-  <script src="js/app.js"></script>
-
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 
 </html>

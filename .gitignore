@@ -1,1 +1,7 @@
 .database.rules.json
+node_modules
+# frontend/dist/
+mocostore
+mocostore.exe
+.env
+.env.*
