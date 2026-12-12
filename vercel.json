@@ -4,43 +4,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": false,
-  "redirects": [
-    {
-      "source": "/apps.html",
-      "destination": "/apps",
-      "permanent": true
-    },
-    {
-      "source": "/login.html",
-      "destination": "/login",
-      "permanent": true
-    },
-    {
-      "source": "/dashboard.html",
-      "destination": "/dashboard",
-      "permanent": true
-    },
-    {
-      "source": "/upload.html",
-      "destination": "/upload",
-      "permanent": true
-    },
-    {
-      "source": "/bugreport.html",
-      "destination": "/bugreport",
-      "permanent": true
-    },
-    {
-      "source": "/bugreports.html",
-      "destination": "/bugreports",
-      "permanent": true
-    },
-    {
-      "source": "/assets/contact.html",
-      "destination": "/contact",
-      "permanent": true
-    }
-  ],
   "rewrites": [
     {
       "source": "/((?!assets/).*)",
