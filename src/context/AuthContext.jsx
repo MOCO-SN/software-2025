@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   auth,
   GoogleAuthProvider,
@@ -9,6 +9,7 @@ import {
   signInWithCredential,
   signInWithPopup,
   signOut,
+  update,
 } from '../lib/firebase';
 import {
   getAvatarByGender,
@@ -62,6 +63,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const syncedProfilePhotoRef = useRef('');
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
@@ -103,6 +105,41 @@ export function AuthProvider({ children }) {
   const userAvatar = resolveUserAvatar(user, userProfile);
   const userDisplayName = resolveUserDisplayName(user, userProfile, 'Account');
   const userEmail = resolveUserEmail(user);
+
+  useEffect(() => {
+    if (!user?.uid || !userProfile?.uid || userProfile.uid !== user.uid) return;
+    if (!userProfile.username || userProfile.avatarType === 'gender') return;
+
+    const nextPhotoUrl =
+      !isSafeHttpUrl(userProfile.photoUrl) &&
+      googleProfile.photoUrl &&
+      googleProfile.photoUrl.length <= 500
+        ? googleProfile.photoUrl
+        : '';
+    const nextDisplayName =
+      !String(userProfile.displayName || '').trim() && googleProfile.displayName
+        ? googleProfile.displayName.slice(0, 60)
+        : '';
+
+    if (!nextPhotoUrl && !nextDisplayName) return;
+
+    const syncKey = `${user.uid}:${nextPhotoUrl}:${nextDisplayName}`;
+    if (syncedProfilePhotoRef.current === syncKey) return;
+    syncedProfilePhotoRef.current = syncKey;
+
+    const patch = {
+      ...(nextPhotoUrl ? { photoUrl: nextPhotoUrl } : {}),
+      ...(nextDisplayName ? { displayName: nextDisplayName } : {}),
+    };
+
+    update(profileChildRef(user.uid), patch)
+      .then(() => {
+        setUserProfile((prev) => (prev && prev.uid === user.uid ? { ...prev, ...patch } : prev));
+      })
+      .catch(() => {
+        // Non-fatal sync failure
+      });
+  }, [user?.uid, userProfile, googleProfile.photoUrl, googleProfile.displayName]);
 
   const signInWithGoogle = useCallback(async () => {
     cancelGoogleOneTap();

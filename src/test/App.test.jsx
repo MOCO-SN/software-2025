@@ -8,6 +8,7 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { hashAccessCode } from '../lib/hash';
 import {
+  fetchDeveloperShowcaseData,
   getAvatarByGender,
   getGoogleProviderProfile,
   resolveUserAvatar,
@@ -734,6 +735,7 @@ describe('MocoStore React pages, auth, and routes', () => {
     const devView = renderAt('/dev/mocoteam');
     expect(await screen.findByRole('heading', { name: 'Moco Team' })).toBeInTheDocument();
     expect(document.getElementById('publicDevAvatarImg')).toHaveAttribute('src', '/assets/girl.gif');
+    expect(document.querySelector('.dev-showcase-container')).toBeInTheDocument();
     expect(document.querySelector('.dev-showcase-card')).toBeInTheDocument();
     expect(screen.getByLabelText('Verified Developer')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Get In Touch/i })).toHaveAttribute('href', 'https://mocosn.in');
@@ -1046,6 +1048,7 @@ describe('MocoStore React pages, auth, and routes', () => {
 
     // Sign in with Google on dashboard (even with legacy RTDB profile lacking photoUrl)
     currentMockUser = googleUser;
+    mockUsernames.harrylegacy = 'user-onetap';
     mockProfiles['user-onetap'] = {
       uid: 'user-onetap',
       username: 'harrylegacy',
@@ -1056,6 +1059,10 @@ describe('MocoStore React pages, auth, and routes', () => {
     const dashView = renderAt('/dashboard');
 
     expect(await screen.findByRole('heading', { name: /Welcome back, Harry Smith/i })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(mockProfiles['user-onetap'].photoUrl).toBe('https://lh3.googleusercontent.com/a/harry-photo');
+      expect(mockProfiles['user-onetap'].displayName).toBe('Harry Smith');
+    });
     expect(document.getElementById('dashProfileAvatarImg')).toHaveAttribute(
       'src',
       'https://lh3.googleusercontent.com/a/harry-photo'
@@ -1096,7 +1103,8 @@ describe('MocoStore React pages, auth, and routes', () => {
     );
     uploadView.unmount();
 
-    // Public /dev/:username profile displays saved Google profile photo
+    // Public /dev/:username profile displays saved Google profile photo even when visited signed-out
+    currentMockUser = null;
     const pubView = renderAt('/dev/harrysmith');
     expect(await screen.findByRole('heading', { name: 'Harry Smith' })).toBeInTheDocument();
     expect(document.getElementById('publicDevAvatarImg')).toHaveAttribute(
@@ -1105,7 +1113,8 @@ describe('MocoStore React pages, auth, and routes', () => {
     );
     pubView.unmount();
 
-    // Explicitly switching to Girl avatar overrides Google photo when saved
+    // Explicitly switching to Girl avatar overrides Google photo on dashboard and /dev/:username
+    currentMockUser = googleUser;
     const dashSwitchView = renderAt('/dashboard');
     await screen.findByRole('heading', { name: /Welcome back, Harry Smith/i });
     fireEvent.click(document.getElementById('dashEditProfileBtn'));
@@ -1118,5 +1127,68 @@ describe('MocoStore React pages, auth, and routes', () => {
       expect(document.getElementById('dashProfileAvatarImg')).toHaveAttribute('src', '/assets/girl.gif');
     });
     dashSwitchView.unmount();
+
+    const switchedSlug = mockProfiles['user-onetap'].username;
+    const pubSwitchedView = renderAt(`/dev/${switchedSlug}`);
+    await waitFor(() => {
+      expect(document.getElementById('publicDevAvatarImg')).toHaveAttribute('src', '/assets/girl.gif');
+    });
+    pubSwitchedView.unmount();
+
+    // When owner visits /dev/:username with no saved RTDB profile doc yet, Google photo still displays
+    mockUsernames.directgoogle = 'user-onetap';
+    delete mockProfiles['user-onetap'];
+    const ownerDirectPubView = renderAt('/dev/directgoogle');
+    await waitFor(() => {
+      expect(document.getElementById('publicDevAvatarImg')).toHaveAttribute(
+        'src',
+        'https://lh3.googleusercontent.com/a/harry-photo'
+      );
+    });
+    ownerDirectPubView.unmount();
+  });
+
+  it('loads developer showcase data concurrently with Promise.all and displays loading skeleton content', async () => {
+    // Rejects invalid username immediately without Firebase calls
+    const invalidRes = await fetchDeveloperShowcaseData('_invalid');
+    expect(invalidRes).toEqual({ profile: null, apps: [] });
+    expect(firebaseLib.get).not.toHaveBeenCalled();
+
+    // Promise.all fetches username mapping and apps concurrently before resolving showcase data
+    const realImpl = firebaseLib.get.getMockImplementation();
+    let resolveGate;
+    const gate = new Promise((resolve) => {
+      resolveGate = resolve;
+    });
+
+    firebaseLib.get.mockImplementation(async (target) => {
+      if (target?._path === 'usernames/mocoteam' || target?._path === 'apps') {
+        await gate;
+      }
+      return realImpl(target);
+    });
+
+    renderAt('/dev/mocoteam');
+
+    const loadingEl = document.getElementById('devProfileLoading');
+    expect(loadingEl).toBeInTheDocument();
+    expect(loadingEl).toHaveAttribute('aria-busy', 'true');
+    expect(document.querySelector('.dev-showcase-skeleton')).toBeInTheDocument();
+    expect(document.querySelectorAll('.skeleton-card').length).toBeGreaterThanOrEqual(1);
+
+    // Both usernames/mocoteam and apps calls are initiated concurrently before gate resolves
+    const requestedPaths = firebaseLib.get.mock.calls.map(([target]) => target?._path);
+    expect(requestedPaths).toContain('usernames/mocoteam');
+    expect(requestedPaths).toContain('apps');
+
+    await act(async () => {
+      resolveGate();
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Moco Team' })).toBeInTheDocument();
+    expect(document.getElementById('devProfileLoading')).not.toBeInTheDocument();
+    expect(screen.getByText('Dev ToolKit')).toBeInTheDocument();
+
+    firebaseLib.get.mockImplementation(realImpl);
   });
 });

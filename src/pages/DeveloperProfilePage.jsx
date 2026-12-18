@@ -2,14 +2,16 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import AppCard from '../components/AppCard';
+import SkeletonGrid from '../components/SkeletonGrid';
 import { isSafeHttpUrl, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { appsRef, get } from '../lib/firebase';
 import {
   applyAvatarFallback,
+  fetchDeveloperShowcaseData,
   getAvatarByGender,
-  getDeveloperProfileByUsername,
   normalizeUsername,
+  resolveUserAvatar,
+  resolveUserDisplayName,
 } from '../lib/profileService';
 import { updatePageSeo } from '../lib/seo';
 
@@ -37,7 +39,9 @@ export default function DeveloperProfilePage() {
       setLoading(true);
       setErrorMsg('');
       try {
-        const foundProfile = await getDeveloperProfileByUsername(normalizedUsername);
+        const { profile: foundProfile, apps: list } = await fetchDeveloperShowcaseData(
+          normalizedUsername
+        );
         if (!foundProfile) {
           if (!cancelled) {
             setProfile(null);
@@ -47,18 +51,6 @@ export default function DeveloperProfilePage() {
           }
           return;
         }
-
-        const appsSnap = await get(appsRef);
-        const list = [];
-        appsSnap.forEach((child) => {
-          const val = child.val();
-          if (!val) return;
-          if (val.ownerUid === foundProfile.uid || normalizeUsername(val.ownerUsername) === normalizedUsername) {
-            list.push({ id: child.key, ...val });
-          }
-        });
-
-        list.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
 
         if (!cancelled) {
           setProfile(foundProfile);
@@ -114,23 +106,67 @@ export default function DeveloperProfilePage() {
     }
   };
 
-  const displayName = profile?.displayName || profile?.username || 'Developer';
+  const isOwner = Boolean(user?.uid && profile?.uid && user.uid === profile.uid);
+  const ownerUser = isOwner ? user : null;
+  const displayName = resolveUserDisplayName(
+    ownerUser,
+    profile,
+    profile?.username || 'Developer'
+  );
   const fallbackAvatar = getAvatarByGender(profile?.gender);
-  const avatarSrc = isSafeHttpUrl(profile?.photoUrl) ? profile.photoUrl.trim() : fallbackAvatar;
+  const avatarSrc = resolveUserAvatar(ownerUser, profile);
   const safeWebsite = isSafeHttpUrl(profile?.website) ? profile.website.trim() : '';
   const safeGithub = isSafeHttpUrl(profile?.github) ? profile.github.trim() : '';
-  const isOwner = Boolean(user?.uid && profile?.uid && user.uid === profile.uid);
 
   return (
     <Layout hideHeader searchRedirectPath="/apps">
       <main className="section">
-        <div className="container">
+        <div className="container dev-showcase-container">
           {loading ? (
-            <div className="app-detail-loading">
-              <div className="spinner" />
-              <p style={{ color: 'var(--text-secondary)', fontSize: '15px' }}>
-                Loading developer profile...
-              </p>
+            <div
+              className="dev-showcase-layout"
+              id="devProfileLoading"
+              role="status"
+              aria-busy="true"
+              aria-label="Loading developer profile..."
+            >
+              <aside className="dev-showcase-aside" aria-hidden="true">
+                <div className="dev-showcase-card dev-showcase-skeleton">
+                  <div className="dev-showcase-content">
+                    <div className="skeleton dev-skeleton-title" />
+                    <div className="skeleton dev-skeleton-handle" />
+                    <div className="skeleton dev-skeleton-bio" />
+                    <div className="skeleton dev-skeleton-bio short" />
+                    <div className="dev-showcase-stats">
+                      <div className="dev-showcase-stat">
+                        <div className="skeleton dev-skeleton-stat" />
+                      </div>
+                      <div className="dev-showcase-divider" />
+                      <div className="dev-showcase-stat">
+                        <div className="skeleton dev-skeleton-stat" />
+                      </div>
+                      <div className="dev-showcase-divider" />
+                      <div className="dev-showcase-stat">
+                        <div className="skeleton dev-skeleton-stat" />
+                      </div>
+                    </div>
+                    <div className="dev-showcase-actions">
+                      <div className="skeleton dev-skeleton-pill" />
+                      <div className="skeleton dev-skeleton-circle" />
+                    </div>
+                  </div>
+                </div>
+              </aside>
+
+              <section className="dev-panel-card dev-showcase-apps" aria-hidden="true">
+                <div className="dev-panel-header">
+                  <div className="skeleton dev-skeleton-heading" />
+                  <div className="skeleton dev-skeleton-badge" />
+                </div>
+                <div className="app-grid">
+                  <SkeletonGrid count={4} />
+                </div>
+              </section>
             </div>
           ) : errorMsg || !profile ? (
             <div className="app-detail-error" id="devProfileNotFound">
@@ -219,7 +255,7 @@ export default function DeveloperProfilePage() {
                             className="dev-showcase-cta-pill"
                             onClick={handleShareProfile}
                           >
-                            <i className="fas fa-share-alt" /> Share Profile
+                           <i class="fa-solid fa-share"/> Share Profile
                           </button>
                         )}
 
@@ -244,7 +280,7 @@ export default function DeveloperProfilePage() {
                             aria-label="Share Profile"
                             title="Share Profile"
                           >
-                            <i className="fas fa-bookmark" />
+                            <i className="fas fa-share" />
                           </button>
                         )}
 

@@ -78,7 +78,10 @@ export default function AppDetailPage() {
 
     async function fetchDetails() {
       try {
-        const snapshot = await get(appChildRef(appId));
+        const [snapshot, relSnap] = await Promise.all([
+          get(appChildRef(appId)),
+          get(query(appsRef, limitToLast(12))).catch(() => null),
+        ]);
         const val = snapshot.val();
         if (!val) {
           if (!cancelled) {
@@ -124,32 +127,30 @@ export default function AppDetailPage() {
         });
         setAppJsonLd(loadedApp);
 
-        // Fetch related apps
-        try {
-          const relQuery = query(appsRef, limitToLast(12));
-          const relSnap = await get(relQuery);
-          const list = [];
-          relSnap.forEach((child) => {
-            if (child.key !== loadedApp.id) {
-              list.push({ id: child.key, ...child.val() });
-            }
-          });
-          let related = list.filter(
-            (a) => (a.category || '').toLowerCase() === (loadedApp.category || '').toLowerCase()
-          );
-          if (related.length < 4) {
-            const others = list.filter(
-              (a) => (a.category || '').toLowerCase() !== (loadedApp.category || '').toLowerCase()
-            );
-            related = [...related, ...others];
-          }
-          if (!cancelled) {
-            setRelatedApps(related.slice(0, 4));
-          }
-        } catch {
+        if (!relSnap) {
           if (!cancelled) {
             setRelatedError(true);
           }
+          return;
+        }
+
+        const list = [];
+        relSnap.forEach((child) => {
+          if (child.key !== loadedApp.id) {
+            list.push({ id: child.key, ...child.val() });
+          }
+        });
+        let related = list.filter(
+          (a) => (a.category || '').toLowerCase() === (loadedApp.category || '').toLowerCase()
+        );
+        if (related.length < 4) {
+          const others = list.filter(
+            (a) => (a.category || '').toLowerCase() !== (loadedApp.category || '').toLowerCase()
+          );
+          related = [...related, ...others];
+        }
+        if (!cancelled) {
+          setRelatedApps(related.slice(0, 4));
         }
       } catch (err) {
         if (!cancelled) {

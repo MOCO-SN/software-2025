@@ -142,6 +142,19 @@ export function validateProfileInput(fields) {
   };
 }
 
+function buildFallbackDeveloperProfile(uid, normalized) {
+  return {
+    uid,
+    username: normalized,
+    displayName: normalized,
+    bio: '',
+    gender: 'boy',
+    website: '',
+    github: '',
+    photoUrl: '',
+  };
+}
+
 export async function getDeveloperProfileByUid(uid) {
   if (!uid) return null;
   const snap = await get(profileChildRef(uid));
@@ -164,16 +177,44 @@ export async function getDeveloperProfileByUsername(rawUsername) {
     return { ...profile, username: profile.username || normalized };
   }
 
-  return {
-    uid,
-    username: normalized,
-    displayName: normalized,
-    bio: '',
-    gender: 'boy',
-    website: '',
-    github: '',
-    photoUrl: '',
-  };
+  return buildFallbackDeveloperProfile(uid, normalized);
+}
+
+/**
+ * Fetches developer profile and published apps concurrently using Promise.all.
+ */
+export async function fetchDeveloperShowcaseData(rawUsername) {
+  const normalized = normalizeUsername(rawUsername);
+  if (!normalized || !USERNAME_RE.test(normalized)) {
+    return { profile: null, apps: [] };
+  }
+
+  const [mapSnap, appsSnap] = await Promise.all([
+    get(usernameRef(normalized)),
+    get(appsRef),
+  ]);
+
+  const uid = mapSnap.val();
+  if (!uid || typeof uid !== 'string') {
+    return { profile: null, apps: [] };
+  }
+
+  const loadedProfile = await getDeveloperProfileByUid(uid);
+  const profile = loadedProfile
+    ? { ...loadedProfile, username: loadedProfile.username || normalized }
+    : buildFallbackDeveloperProfile(uid, normalized);
+
+  const apps = [];
+  appsSnap.forEach((child) => {
+    const val = child.val();
+    if (!val) return;
+    if (val.ownerUid === profile.uid || normalizeUsername(val.ownerUsername) === normalized) {
+      apps.push({ id: child.key, ...val });
+    }
+  });
+  apps.sort((a, b) => Number(b.views || 0) - Number(a.views || 0));
+
+  return { profile, apps };
 }
 
 export async function checkUsernameAvailability(rawUsername, currentUid = '') {
