@@ -2,17 +2,20 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import {
   auth,
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   googleProvider,
   onAuthStateChanged,
   onValue,
   profileChildRef,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
 } from '../lib/firebase';
 import { getAvatarByGender, normalizeGender } from '../lib/avatars';
+import { cancelGoogleOneTap, disableGoogleAutoSelect } from '../lib/googleOneTap';
 
 const AuthContext = createContext(null);
 
@@ -37,6 +40,8 @@ export function getAuthErrorMessage(err) {
       return 'Sign-in popup was blocked by your browser. Please allow popups and try again.';
     case 'auth/operation-not-allowed':
       return 'This sign-in method is not enabled in Firebase Authentication Console yet.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email using a different sign-in method.';
     case 'auth/unauthorized-domain':
       return 'This domain is not authorized in Firebase Authentication settings.';
     case 'auth/network-request-failed':
@@ -123,7 +128,17 @@ export function AuthProvider({ children }) {
   }, []);
 
   const signInWithGoogle = useCallback(async () => {
+    cancelGoogleOneTap();
     const cred = await signInWithPopup(auth, googleProvider);
+    return cred.user;
+  }, []);
+
+  const signInWithGoogleIdToken = useCallback(async (idToken) => {
+    if (!idToken || typeof idToken !== 'string') {
+      throw new Error('Missing Google ID token credential.');
+    }
+    const credential = GoogleAuthProvider.credential(idToken);
+    const cred = await signInWithCredential(auth, credential);
     return cred.user;
   }, []);
 
@@ -132,6 +147,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    cancelGoogleOneTap();
+    disableGoogleAutoSelect();
     await signOut(auth);
   }, []);
 
@@ -147,6 +164,7 @@ export function AuthProvider({ children }) {
         signInWithEmail,
         signUpWithEmail,
         signInWithGoogle,
+        signInWithGoogleIdToken,
         resetPassword,
         logout,
       }}

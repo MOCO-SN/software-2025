@@ -8,6 +8,13 @@ import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { hashAccessCode } from '../lib/hash';
 import { getAvatarByGender, validateProfileInput, validateUsername } from '../lib/profileService';
+import {
+  __resetGoogleIdentityScriptCacheForTests,
+  DEFAULT_GOOGLE_CLIENT_ID,
+  getGoogleClientId,
+  GIS_SCRIPT_URL,
+  loadGoogleIdentityScript,
+} from '../lib/googleOneTap';
 import * as firebaseLib from '../lib/firebase';
 
 let currentMockUser = null;
@@ -109,6 +116,9 @@ vi.mock('../lib/firebase', () => {
     db: {},
     auth: {},
     googleProvider: {},
+    GoogleAuthProvider: {
+      credential: vi.fn((idToken) => ({ providerId: 'google.com', idToken })),
+    },
     onAuthStateChanged: vi.fn((_auth, cb) => {
       authStateListener = cb;
       cb(currentMockUser);
@@ -130,6 +140,15 @@ vi.mock('../lib/firebase', () => {
       if (u && profile?.displayName) {
         u.displayName = profile.displayName;
       }
+    }),
+    signInWithCredential: vi.fn(async (_auth, credential) => {
+      currentMockUser = {
+        uid: 'user-onetap',
+        email: 'hsmith@gmail.com',
+        displayName: 'Harry Smith',
+      };
+      if (authStateListener) authStateListener(currentMockUser);
+      return { user: currentMockUser, credential };
     }),
     signInWithPopup: vi.fn(async () => {
       currentMockUser = { uid: 'user-google', email: 'google@example.com', displayName: 'Google Dev' };
@@ -304,6 +323,9 @@ describe('Security & validation helpers', () => {
 describe('MocoStore React pages, auth, and routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    __resetGoogleIdentityScriptCacheForTests();
+    delete window.google;
+    document.querySelectorAll(`script[src="${GIS_SCRIPT_URL}"]`).forEach((el) => el.remove());
     currentMockUser = null;
     mockApps = JSON.parse(JSON.stringify(initialMockApps));
     mockProfiles = JSON.parse(JSON.stringify(initialMockProfiles));
@@ -314,7 +336,11 @@ describe('MocoStore React pages, auth, and routes', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.useRealTimers();
+    delete window.google;
+    document.querySelectorAll(`script[src="${GIS_SCRIPT_URL}"]`).forEach((el) => el.remove());
+    __resetGoogleIdentityScriptCacheForTests();
   });
 
   it('renders Home page, loads apps, and shows Login button when signed out', async () => {
@@ -743,5 +769,183 @@ describe('MocoStore React pages, auth, and routes', () => {
 
     fireEvent.click(ctaBtn);
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('uses configured default Google Client ID unless overridden or disabled via VITE_GOOGLE_CLIENT_ID', async () => {
+    expect(getGoogleClientId()).toBe(DEFAULT_GOOGLE_CLIENT_ID);
+
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'custom-client.apps.googleusercontent.com');
+    expect(getGoogleClientId()).toBe('custom-client.apps.googleusercontent.com');
+
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '');
+    expect(getGoogleClientId()).toBe('');
+    renderAt('/');
+    await screen.findAllByText('Moco Runner');
+
+    expect(document.querySelector(`script[src="${GIS_SCRIPT_URL}"]`)).toBeNull();
+  });
+
+  it('initializes Google One Tap with default client ID when signed out, signs in with Firebase credential, and updates header', async () => {
+    let capturedInitConfig = null;
+    const initializeMock = vi.fn((config) => {
+      capturedInitConfig = config;
+    });
+    const promptMock = vi.fn();
+    const cancelMock = vi.fn();
+    const disableAutoSelectMock = vi.fn();
+
+    renderAt('/');
+    await screen.findAllByText('Moco Runner');
+
+    const gisScript = await waitFor(() => {
+      const el = document.querySelector(`script[src="${GIS_SCRIPT_URL}"]`);
+      expect(el).not.toBeNull();
+      return el;
+    });
+
+    window.google = {
+      accounts: {
+        id: {
+          initialize: initializeMock,
+          prompt: promptMock,
+          cancel: cancelMock,
+          disableAutoSelect: disableAutoSelectMock,
+        },
+      },
+    };
+    fireEvent.load(gisScript);
+
+    await waitFor(() => {
+      expect(initializeMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          client_id: DEFAULT_GOOGLE_CLIENT_ID,
+          auto_select: false,
+          context: 'signin',
+          itp_support: true,
+          callback: expect.any(Function),
+        })
+      );
+      expect(promptMock).toHaveBeenCalledTimes(1);
+    });
+
+    // Empty credentials from GIS callback should be ignored safely
+    await act(async () => {
+      capturedInitConfig.callback({ credential: '   ' });
+    });
+    expect(firebaseLib.signInWithCredential).not.toHaveBeenCalled();
+
+    // Valid credential signs user in via Firebase Auth
+    await act(async () => {
+      capturedInitConfig.callback({ credential: 'mock.google.id.token' });
+    });
+
+    expect(firebaseLib.GoogleAuthProvider.credential).toHaveBeenCalledWith('mock.google.id.token');
+    expect(firebaseLib.signInWithCredential).toHaveBeenCalledTimes(1);
+    expect((await screen.findAllByText('Harry Smith')).length).toBeGreaterThanOrEqual(1);
+    expect(document.querySelector('.nav-account-name')).toHaveTextContent('Harry Smith');
+    expect(screen.getByText(/Signed in with Google!/i)).toBeInTheDocument();
+    expect(document.getElementById('headerLoginBtn')).not.toBeInTheDocument();
+
+    // Explicit logout calls disableAutoSelect and does not immediately re-prompt One Tap
+    promptMock.mockClear();
+    fireEvent.click(document.getElementById('headerLogoutBtn'));
+    await waitFor(() => {
+      expect(firebaseLib.signOut).toHaveBeenCalledTimes(1);
+    });
+    expect(disableAutoSelectMock).toHaveBeenCalledTimes(1);
+    expect(promptMock).not.toHaveBeenCalled();
+  });
+
+  it('redirects from /login after Google One Tap sign-in and suppresses re-prompt after dismissal', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '96132308835-testclient.apps.googleusercontent.com');
+
+    let capturedInitConfig = null;
+    let capturedPromptCb = null;
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn((config) => {
+            capturedInitConfig = config;
+          }),
+          prompt: vi.fn((cb) => {
+            capturedPromptCb = cb;
+          }),
+          cancel: vi.fn(),
+          disableAutoSelect: vi.fn(),
+        },
+      },
+    };
+
+    const view = renderAt('/login?redirect=%2Fupload');
+    await waitFor(() => {
+      expect(window.google.accounts.id.prompt).toHaveBeenCalledTimes(1);
+    });
+
+    // Clicking Continue inside One Tap on /login signs in and redirects to /upload
+    await act(async () => {
+      capturedInitConfig.callback({ credential: 'mock.redirect.token' });
+    });
+    expect(await screen.findByRole('heading', { name: /List Your App/i })).toBeInTheDocument();
+    view.unmount();
+
+    // Dismissal sets session suppression without breaking subsequent navigation
+    currentMockUser = null;
+    window.google.accounts.id.prompt.mockClear();
+    renderAt('/');
+    await waitFor(() => {
+      expect(window.google.accounts.id.prompt).toHaveBeenCalledTimes(1);
+    });
+
+    act(() => {
+      capturedPromptCb({
+        isDismissedMoment: () => true,
+        getDismissedReason: () => 'user_cancel',
+      });
+    });
+
+    fireEvent.click(document.querySelector('#navList a[href="/apps"]'));
+    expect(await screen.findByRole('heading', { name: /All Apps/i })).toBeInTheDocument();
+    expect(window.google.accounts.id.prompt).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows friendly toast on Google One Tap credential error and deduplicates GIS script loading', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '96132308835-testclient.apps.googleusercontent.com');
+    firebaseLib.signInWithCredential.mockRejectedValueOnce({ code: 'auth/invalid-credential' });
+
+    let capturedInitConfig = null;
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn((config) => {
+            capturedInitConfig = config;
+          }),
+          prompt: vi.fn(),
+          cancel: vi.fn(),
+          disableAutoSelect: vi.fn(),
+        },
+      },
+    };
+
+    renderAt('/');
+    await waitFor(() => {
+      expect(window.google.accounts.id.prompt).toHaveBeenCalledTimes(1);
+    });
+
+    await act(async () => {
+      capturedInitConfig.callback({ credential: 'expired.token' });
+    });
+    expect(await screen.findByText(/Google One Tap credential was invalid or expired/i)).toBeInTheDocument();
+
+    // Deduplicated script loading + error recovery when script fails
+    delete window.google;
+    __resetGoogleIdentityScriptCacheForTests();
+    const p1 = loadGoogleIdentityScript();
+    const p2 = loadGoogleIdentityScript();
+    const scripts = document.querySelectorAll(`script[src="${GIS_SCRIPT_URL}"]`);
+    expect(scripts).toHaveLength(1);
+    fireEvent.error(scripts[0]);
+    await expect(p1).rejects.toThrow(/Failed to load Google Identity Services script/i);
+    await expect(p2).rejects.toThrow(/Failed to load Google Identity Services script/i);
+    expect(document.querySelectorAll(`script[src="${GIS_SCRIPT_URL}"]`)).toHaveLength(0);
   });
 });

@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import Layout from './components/Layout';
+import GoogleOneTap from './components/GoogleOneTap';
 import HomePage from './pages/HomePage';
 import AllAppsPage from './pages/AllAppsPage';
 import AppDetailPage from './pages/AppDetailPage';
@@ -90,7 +91,9 @@ function LegacyPushIdOrNotFound() {
 
 export function AppRoutes() {
   return (
-    <Routes>
+    <>
+      <GoogleOneTap />
+      <Routes>
       <Route path="/" element={<HomeOrLegacyIdRoute />} />
       <Route path="/index.html" element={<LegacyIndexRedirect />} />
       <Route path="/apps" element={<AllAppsPage />} />
@@ -142,6 +145,7 @@ export function AppRoutes() {
       <Route path="/assets/contact.html" element={<ContactPage />} />
       <Route path="*" element={<LegacyPushIdOrNotFound />} />
     </Routes>
+    </>
   );
 }
 
