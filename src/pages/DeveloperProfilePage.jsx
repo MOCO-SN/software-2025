@@ -255,7 +255,7 @@ export default function DeveloperProfilePage() {
                             className="dev-showcase-cta-pill"
                             onClick={handleShareProfile}
                           >
-                           <i class="fa-solid fa-share"/> Share Profile
+                           <i class="fas fa-share"/> Share Profile
                           </button>
                         )}
 
