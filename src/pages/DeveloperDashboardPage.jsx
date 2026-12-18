@@ -6,7 +6,14 @@ import EditProfileDialog from '../components/EditProfileDialog';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { appChildRef, appsRef, bugReportsRef, get, remove } from '../lib/firebase';
-import { getAvatarByGender, getDeveloperProfileByUid } from '../lib/profileService';
+import {
+  applyAvatarFallback,
+  getAvatarByGender,
+  getDeveloperProfileByUid,
+  resolveUserAvatar,
+  resolveUserDisplayName,
+  resolveUserEmail,
+} from '../lib/profileService';
 import { updatePageSeo } from '../lib/seo';
 
 const FALLBACK_ICON = '/assets/no_icon.gif';
@@ -222,9 +229,11 @@ export default function DeveloperDashboardPage() {
     }
   };
 
-  const displayName =
-    profile?.displayName || user?.displayName || user?.email?.split('@')[0] || 'Developer';
-  const avatarSrc = getAvatarByGender(profile?.gender ?? userProfile?.gender);
+  const activeProfile = profile || userProfile;
+  const displayName = resolveUserDisplayName(user, activeProfile, 'Developer');
+  const displayEmail = resolveUserEmail(user);
+  const avatarSrc = resolveUserAvatar(user, activeProfile);
+  const fallbackAvatar = getAvatarByGender(activeProfile?.gender);
 
   return (
     <Layout searchRedirectPath="/apps">
@@ -239,6 +248,8 @@ export default function DeveloperDashboardPage() {
                   alt={displayName}
                   id="dashProfileAvatarImg"
                   className="dev-profile-photo"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => applyAvatarFallback(e, fallbackAvatar)}
                 />
                 <div className="dev-profile-meta">
                   <div className="dev-role-badge">
@@ -246,7 +257,7 @@ export default function DeveloperDashboardPage() {
                   </div>
                   <h1>Welcome back, {displayName}</h1>
                   <p>
-                    {user?.email || 'Authenticated Account'} • UID: <code>{user?.uid}</code>
+                    {displayEmail || 'Authenticated Account'} • UID: <code>{user?.uid}</code>
                   </p>
                   <div className="dev-public-link-row">
                     {profile?.username ? (

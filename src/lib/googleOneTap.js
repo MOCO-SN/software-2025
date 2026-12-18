@@ -136,12 +136,20 @@ export async function startGoogleOneTap({
       }
     },
     auto_select: false,
+    cancel_on_tap_outside: false,
     context: 'signin',
     itp_support: true,
   });
 
+  const promptStartedAt = Date.now();
+  let wasDisplayed = false;
+
   window.google.accounts.id.prompt((notification) => {
     if (isCancelled() || !notification) return;
+
+    if (notification.isDisplayed?.()) {
+      wasDisplayed = true;
+    }
 
     if (notification.isDismissedMoment?.()) {
       const reason = notification.getDismissedReason?.() || '';
@@ -149,12 +157,16 @@ export async function startGoogleOneTap({
       return;
     }
 
-    if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
-      const reason =
-        notification.getNotDisplayedReason?.() ||
-        notification.getSkippedReason?.() ||
-        '';
-      onSkipped?.(reason);
+    if (notification.isNotDisplayed?.()) {
+      const reason = notification.getNotDisplayedReason?.() || '';
+      onSkipped?.({ type: 'not_displayed', reason, immediate: true });
+      return;
+    }
+
+    if (notification.isSkippedMoment?.()) {
+      const reason = notification.getSkippedReason?.() || '';
+      const immediate = !wasDisplayed && Date.now() - promptStartedAt < 1200;
+      onSkipped?.({ type: 'skipped', reason, immediate });
     }
   });
 

@@ -588,6 +588,10 @@
   gap: 10px;
 }
 
+.gender-option-card.is-full-row {
+  grid-column: 1 / -1;
+}
+
 .gender-option-card {
   display: flex;
   align-items: center;

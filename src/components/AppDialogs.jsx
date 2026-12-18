@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AppFormFields from './AppFormFields';
 import { createAppListing, resolveCategoryValue, updateAppListing } from '../lib/appService';
+import { resolveUserDisplayName } from '../lib/avatars';
 import { useToast } from '../context/ToastContext';
 
 const FALLBACK_ICON = '/assets/no_icon.gif';
@@ -56,7 +57,7 @@ export function UploadAppDialog({ open, user, onClose, onCreated }) {
     }
   };
 
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Developer';
+  const displayName = resolveUserDisplayName(user, null, 'Developer');
 
   return (
     <div

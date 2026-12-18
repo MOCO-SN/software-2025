@@ -5,6 +5,7 @@ import AppFormFields from '../components/AppFormFields';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { createAppListing, resolveCategoryValue, updateAppListing } from '../lib/appService';
+import { applyAvatarFallback, getAvatarByGender, resolveUserDisplayName } from '../lib/avatars';
 import { appsRef, get } from '../lib/firebase';
 import { updatePageSeo } from '../lib/seo';
 
@@ -23,7 +24,7 @@ const EMPTY_VALUES = {
 export default function UploadPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
+  const { user, userProfile, userAvatar, userEmail, userGender, logout } = useAuth();
   const { showToast } = useToast();
 
   const editParam = searchParams.get('edit') || searchParams.get('id') || '';
@@ -191,8 +192,8 @@ export default function UploadPage() {
   };
 
   const currentEditingApp = myApps.find((item) => item.id === editingAppId);
-  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Developer';
-  const avatarInitial = displayName.charAt(0).toUpperCase();
+  const displayName = resolveUserDisplayName(user, userProfile, 'Developer');
+  const fallbackAvatar = getAvatarByGender(userGender);
 
   return (
     <Layout searchRedirectPath="/">
@@ -201,12 +202,17 @@ export default function UploadPage() {
           <div className="upload-container">
             <div className="account-status-bar">
               <div className="account-status-user">
-                <div className="account-status-avatar" aria-hidden="true">
-                  {avatarInitial}
-                </div>
+                <img
+                  src={userAvatar}
+                  alt={displayName}
+                  id="uploadAccountAvatarImg"
+                  className="account-status-avatar-img"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => applyAvatarFallback(e, fallbackAvatar)}
+                />
                 <div className="account-status-meta">
                   <strong>{displayName}</strong>
-                  <span>{user?.email || 'Signed-in Developer'}</span>
+                  <span>{userEmail || 'Signed-in Developer'}</span>
                 </div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>

@@ -294,6 +294,7 @@ body.no-top-navbar {
 [data-theme="dark"] .sort-control,
 [data-theme="dark"] .btn-pill-sm,
 [data-theme="dark"] .btn-google-auth,
+[data-theme="dark"] .google-onetap-card,
 [data-theme="dark"] .mobile-drawer,
 [data-theme="dark"] .access-code-display {
   background: var(--surface-bg);
@@ -324,6 +325,29 @@ body.no-top-navbar {
 
 [data-theme="dark"] .app-description-text {
   color: var(--text-primary);
+}
+
+[data-theme="dark"] .google-onetap-header {
+  border-bottom-color: var(--surface-border);
+}
+
+[data-theme="dark"] .google-onetap-brand,
+[data-theme="dark"] .google-onetap-close,
+[data-theme="dark"] .google-onetap-copy span {
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .google-onetap-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .google-onetap-copy strong {
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .google-onetap-avatar {
+  border-color: var(--surface-border);
 }
 
 [data-theme="dark"] .upload-form input,

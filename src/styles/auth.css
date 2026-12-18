@@ -94,6 +94,17 @@
   text-decoration: underline;
 }
 
+.auth-google-only-note {
+  margin-top: 14px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
 /* Header Auth Controls */
 .nav-auth-btn {
   display: inline-flex;
@@ -228,6 +239,16 @@
   flex-shrink: 0;
 }
 
+.account-status-avatar-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(0, 188, 212, 0.45);
+  background: var(--surface-subtle, #0f172a);
+}
+
 .account-status-meta {
   display: flex;
   flex-direction: column;
@@ -297,5 +318,158 @@
     align-items: center;
     gap: 10px;
     font-family: 'Poppins', sans-serif;
+  }
+}
+
+/* Google One Tap Floating Prompt Fallback */
+.google-onetap-card {
+  position: fixed;
+  top: 82px;
+  right: 20px;
+  width: min(375px, calc(100vw - 24px));
+  z-index: 1200;
+  background: #ffffff;
+  color: #202124;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  animation: googleOneTapSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes googleOneTapSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.google-onetap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 1px solid #e8eaed;
+}
+
+.google-onetap-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #5f6368;
+}
+
+.google-onetap-brand span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.google-onetap-g-icon {
+  flex-shrink: 0;
+}
+
+.google-onetap-close {
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #5f6368;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.google-onetap-close:hover {
+  background: rgba(60, 64, 67, 0.08);
+  color: #202124;
+}
+
+.google-onetap-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.google-onetap-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.google-onetap-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid #dadce0;
+}
+
+.google-onetap-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.google-onetap-copy strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: #202124;
+  line-height: 1.3;
+}
+
+.google-onetap-copy span {
+  font-size: 12px;
+  color: #5f6368;
+  line-height: 1.4;
+}
+
+.google-onetap-continue {
+  width: 100%;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 4px;
+  background: #1a73e8;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.25px;
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.google-onetap-continue:hover:not(:disabled) {
+  background: #1765cc;
+  box-shadow: 0 1px 3px rgba(26, 115, 232, 0.35);
+}
+
+.google-onetap-continue:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .google-onetap-card {
+    top: 76px;
+    right: 12px;
+    left: 12px;
+    width: auto;
   }
 }

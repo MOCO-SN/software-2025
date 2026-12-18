@@ -1,5 +1,14 @@
-import { isSafeHttpUrl } from '../context/AuthContext';
-import { GENDER_AVATARS, getAvatarByGender, normalizeGender } from './avatars';
+import {
+  applyAvatarFallback,
+  GENDER_AVATARS,
+  getAvatarByGender,
+  getGoogleProviderProfile,
+  isSafeHttpUrl,
+  normalizeGender,
+  resolveUserAvatar,
+  resolveUserDisplayName,
+  resolveUserEmail,
+} from './avatars';
 import {
   appChildRef,
   appsRef,
@@ -12,7 +21,17 @@ import {
   usernameRef,
 } from './firebase';
 
-export { GENDER_AVATARS, getAvatarByGender, normalizeGender };
+export {
+  applyAvatarFallback,
+  GENDER_AVATARS,
+  getAvatarByGender,
+  getGoogleProviderProfile,
+  isSafeHttpUrl,
+  normalizeGender,
+  resolveUserAvatar,
+  resolveUserDisplayName,
+  resolveUserEmail,
+};
 
 const USERNAME_RE = /^[a-z0-9][a-z0-9_-]{2,29}$/;
 const RESERVED_USERNAMES = new Set([
@@ -97,6 +116,9 @@ export function validateProfileInput(fields) {
   }
   if (photoUrl && !isSafeHttpUrl(photoUrl)) {
     return { valid: false, error: 'Avatar Photo URL must be a valid http:// or https:// URL.' };
+  }
+  if (photoUrl.length > 500) {
+    return { valid: false, error: 'Avatar Photo URL must be 500 characters or fewer.' };
   }
   if (website && !isSafeHttpUrl(website)) {
     return { valid: false, error: 'Website URL must be a valid http:// or https:// URL.' };
@@ -202,7 +224,7 @@ export async function saveDeveloperProfile(user, fields) {
     throw new Error(check.error);
   }
 
-  const { displayName, username, bio, gender, website, github } = check.normalized;
+  const { displayName, username, bio, gender, website, github, photoUrl } = check.normalized;
 
   // Check username uniqueness before claiming
   const targetUserRef = usernameRef(username);
@@ -234,7 +256,8 @@ export async function saveDeveloperProfile(user, fields) {
     gender,
     website,
     github,
-    photoUrl: '',
+    photoUrl,
+    ...(fields?.avatarType === 'gender' && !photoUrl ? { avatarType: 'gender' } : {}),
     updatedAt: Date.now(),
   };
 

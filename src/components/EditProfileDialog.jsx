@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { useToast } from '../context/ToastContext';
 import {
+  applyAvatarFallback,
   GENDER_AVATARS,
   checkUsernameAvailability,
   getAvatarByGender,
+  getGoogleProviderProfile,
+  isSafeHttpUrl,
   normalizeGender,
   normalizeUsername,
+  resolveUserDisplayName,
   saveDeveloperProfile,
   validateUsername,
 } from '../lib/profileService';
@@ -16,24 +20,32 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
   const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
   const [gender, setGender] = useState('boy');
+  const [avatarMode, setAvatarMode] = useState('gender');
   const [website, setWebsite] = useState('');
   const [github, setGithub] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [usernameStatus, setUsernameStatus] = useState({ status: 'idle', message: '' });
 
+  const googleProfile = getGoogleProviderProfile(user);
+  const googlePhotoUrl = googleProfile.photoUrl;
+
   useEffect(() => {
     if (open) {
-      setDisplayName(profile?.displayName || user?.displayName || user?.email?.split('@')[0] || '');
+      setDisplayName(resolveUserDisplayName(user, profile, ''));
       setUsername(profile?.username || '');
       setBio(profile?.bio || '');
       setGender(normalizeGender(profile?.gender));
+      const useGoogleAvatar =
+        isSafeHttpUrl(profile?.photoUrl) ||
+        Boolean(googlePhotoUrl && profile?.avatarType !== 'gender');
+      setAvatarMode(useGoogleAvatar ? 'google' : 'gender');
       setWebsite(profile?.website || '');
       setGithub(profile?.github || '');
       setErrorMsg('');
       setUsernameStatus({ status: 'idle', message: '' });
     }
-  }, [open, profile, user]);
+  }, [open, profile, user, googlePhotoUrl]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -91,6 +103,10 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
     setErrorMsg('');
     setSubmitting(true);
     try {
+      const savedPhotoUrl =
+        avatarMode === 'google'
+          ? (isSafeHttpUrl(profile?.photoUrl) ? profile.photoUrl.trim() : googlePhotoUrl)
+          : '';
       const saved = await saveDeveloperProfile(user, {
         displayName,
         username,
@@ -98,6 +114,8 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
         gender,
         website,
         github,
+        photoUrl: savedPhotoUrl,
+        ...(googlePhotoUrl && avatarMode === 'gender' ? { avatarType: 'gender' } : {}),
       });
       showToast('Developer profile updated!');
       if (onSaved) onSaved(saved);
@@ -110,7 +128,11 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
   };
 
   const previewSlug = normalizeUsername(username) || 'username';
-  const previewAvatar = getAvatarByGender(gender);
+  const savedProfilePhoto = isSafeHttpUrl(profile?.photoUrl) ? profile.photoUrl.trim() : '';
+  const activeGooglePhoto = savedProfilePhoto || googlePhotoUrl;
+  const fallbackGenderAvatar = getAvatarByGender(gender);
+  const previewAvatar =
+    avatarMode === 'google' && activeGooglePhoto ? activeGooglePhoto : fallbackGenderAvatar;
 
   return (
     <div
@@ -151,7 +173,13 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
 
             <div className="editing-app-banner" style={{ marginBottom: 0 }}>
               <div className="editing-app-identity">
-                <img src={previewAvatar} alt={displayName || 'Developer avatar'} id="editProfileAvatarPreview" />
+                <img
+                  src={previewAvatar}
+                  alt={displayName || 'Developer avatar'}
+                  id="editProfileAvatarPreview"
+                  referrerPolicy="no-referrer"
+                  onError={(e) => applyAvatarFallback(e, fallbackGenderAvatar)}
+                />
                 <div className="editing-app-meta">
                   <strong>{displayName.trim() || 'Developer Name'}</strong>
                   <span>
@@ -239,37 +267,77 @@ export default function EditProfileDialog({ open, user, profile, onClose, onSave
                 <label>
                   <i className="fas fa-venus-mars" /> Gender &amp; Avatar *
                 </label>
-                <div className="gender-selector-grid" role="radiogroup" aria-label="Select gender avatar">
+                <div className="gender-selector-grid" role="radiogroup" aria-label="Select avatar">
+                  {activeGooglePhoto && (
+                    <button
+                      type="button"
+                      id="editProfileAvatarGoogle"
+                      role="radio"
+                      aria-checked={avatarMode === 'google'}
+                      className={`gender-option-card is-full-row${avatarMode === 'google' ? ' selected' : ''}`}
+                      onClick={() => setAvatarMode('google')}
+                    >
+                      <img
+                        src={activeGooglePhoto}
+                        alt="Google profile photo"
+                        className="gender-option-avatar"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => applyAvatarFallback(e, fallbackGenderAvatar)}
+                      />
+                      <div className="gender-option-info">
+                        <strong>Google Photo</strong>
+                        <span>Your Google account picture</span>
+                      </div>
+                      <i
+                        className={`fas ${avatarMode === 'google' ? 'fa-check-circle' : 'fa-circle'} gender-option-check`}
+                      />
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     id="editProfileGenderBoy"
                     role="radio"
-                    aria-checked={gender === 'boy'}
-                    className={`gender-option-card${gender === 'boy' ? ' selected' : ''}`}
-                    onClick={() => setGender('boy')}
+                    aria-checked={avatarMode === 'gender' && gender === 'boy'}
+                    className={`gender-option-card${avatarMode === 'gender' && gender === 'boy' ? ' selected' : ''}`}
+                    onClick={() => {
+                      setGender('boy');
+                      setAvatarMode('gender');
+                    }}
                   >
                     <img src={GENDER_AVATARS.boy} alt="Boy avatar" className="gender-option-avatar" />
                     <div className="gender-option-info">
                       <strong>Boy</strong>
                       <span>Animated male dev avatar</span>
                     </div>
-                    <i className={`fas ${gender === 'boy' ? 'fa-check-circle' : 'fa-circle'} gender-option-check`} />
+                    <i
+                      className={`fas ${
+                        avatarMode === 'gender' && gender === 'boy' ? 'fa-check-circle' : 'fa-circle'
+                      } gender-option-check`}
+                    />
                   </button>
 
                   <button
                     type="button"
                     id="editProfileGenderGirl"
                     role="radio"
-                    aria-checked={gender === 'girl'}
-                    className={`gender-option-card${gender === 'girl' ? ' selected' : ''}`}
-                    onClick={() => setGender('girl')}
+                    aria-checked={avatarMode === 'gender' && gender === 'girl'}
+                    className={`gender-option-card${avatarMode === 'gender' && gender === 'girl' ? ' selected' : ''}`}
+                    onClick={() => {
+                      setGender('girl');
+                      setAvatarMode('gender');
+                    }}
                   >
                     <img src={GENDER_AVATARS.girl} alt="Girl avatar" className="gender-option-avatar" />
                     <div className="gender-option-info">
                       <strong>Girl</strong>
                       <span>Animated female dev avatar</span>
                     </div>
-                    <i className={`fas ${gender === 'girl' ? 'fa-check-circle' : 'fa-circle'} gender-option-check`} />
+                    <i
+                      className={`fas ${
+                        avatarMode === 'gender' && gender === 'girl' ? 'fa-check-circle' : 'fa-circle'
+                      } gender-option-check`}
+                    />
                   </button>
                 </div>
               </div>

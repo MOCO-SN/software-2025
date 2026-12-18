@@ -7,7 +7,14 @@ import { AuthProvider, getSafeRedirectPath, isSafeHttpUrl } from '../context/Aut
 import { ThemeProvider } from '../context/ThemeContext';
 import { ToastProvider } from '../context/ToastContext';
 import { hashAccessCode } from '../lib/hash';
-import { getAvatarByGender, validateProfileInput, validateUsername } from '../lib/profileService';
+import {
+  getAvatarByGender,
+  getGoogleProviderProfile,
+  resolveUserAvatar,
+  resolveUserDisplayName,
+  validateProfileInput,
+  validateUsername,
+} from '../lib/profileService';
 import {
   __resetGoogleIdentityScriptCacheForTests,
   DEFAULT_GOOGLE_CLIENT_ID,
@@ -126,16 +133,6 @@ vi.mock('../lib/firebase', () => {
         authStateListener = null;
       };
     }),
-    signInWithEmailAndPassword: vi.fn(async (_auth, email) => {
-      currentMockUser = { uid: 'user-1', email, displayName: 'Sachin Dev' };
-      if (authStateListener) authStateListener(currentMockUser);
-      return { user: currentMockUser };
-    }),
-    createUserWithEmailAndPassword: vi.fn(async (_auth, email) => {
-      currentMockUser = { uid: 'user-new', email, displayName: '' };
-      if (authStateListener) authStateListener(currentMockUser);
-      return { user: currentMockUser };
-    }),
     updateProfile: vi.fn(async (u, profile) => {
       if (u && profile?.displayName) {
         u.displayName = profile.displayName;
@@ -146,16 +143,37 @@ vi.mock('../lib/firebase', () => {
         uid: 'user-onetap',
         email: 'hsmith@gmail.com',
         displayName: 'Harry Smith',
+        photoURL: 'https://lh3.googleusercontent.com/a/harry-photo',
+        providerData: [
+          {
+            providerId: 'google.com',
+            displayName: 'Harry Smith',
+            email: 'hsmith@gmail.com',
+            photoURL: 'https://lh3.googleusercontent.com/a/harry-photo',
+          },
+        ],
       };
       if (authStateListener) authStateListener(currentMockUser);
       return { user: currentMockUser, credential };
     }),
     signInWithPopup: vi.fn(async () => {
-      currentMockUser = { uid: 'user-google', email: 'google@example.com', displayName: 'Google Dev' };
+      currentMockUser = {
+        uid: 'user-google',
+        email: 'google@example.com',
+        displayName: 'Google Dev',
+        photoURL: 'https://lh3.googleusercontent.com/a/google-dev-photo',
+        providerData: [
+          {
+            providerId: 'google.com',
+            displayName: 'Google Dev',
+            email: 'google@example.com',
+            photoURL: 'https://lh3.googleusercontent.com/a/google-dev-photo',
+          },
+        ],
+      };
       if (authStateListener) authStateListener(currentMockUser);
       return { user: currentMockUser };
     }),
-    sendPasswordResetEmail: vi.fn(async () => {}),
     signOut: vi.fn(async () => {
       currentMockUser = null;
       if (authStateListener) authStateListener(null);
@@ -357,45 +375,33 @@ describe('MocoStore React pages, auth, and routes', () => {
     expect(screen.getAllByText('Dev ToolKit').length).toBeGreaterThan(1);
   });
 
-  it('redirects unauthenticated users from /upload to /login and allows email sign-in', async () => {
+  it('redirects unauthenticated users from /upload to /login with Google-only sign-in and completes sign-in', async () => {
     renderAt('/upload');
 
     expect(await screen.findByRole('heading', { name: /Developer Sign In/i })).toBeInTheDocument();
+    expect(document.getElementById('authForm')).not.toBeInTheDocument();
+    expect(document.getElementById('authEmail')).not.toBeInTheDocument();
+    expect(document.getElementById('authPassword')).not.toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Create Account/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Forgot password\?/i })).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'dev@example.com' } });
-    fireEvent.change(document.getElementById('authPassword'), { target: { value: 'secret123' } });
-    fireEvent.submit(document.getElementById('authForm'));
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/i }));
 
     expect(await screen.findByRole('heading', { name: /List Your App/i })).toBeInTheDocument();
-    expect(firebaseLib.signInWithEmailAndPassword).toHaveBeenCalledWith(expect.anything(), 'dev@example.com', 'secret123');
+    expect(firebaseLib.signInWithPopup).toHaveBeenCalledTimes(1);
     expect(document.getElementById('headerLogoutBtn')).toBeInTheDocument();
   });
 
-  it('supports Create Account validation, Google Sign-In, and Password Reset on /login', async () => {
+  it('shows Google Sign-In error feedback and redirects to Developer Dashboard by default on /login', async () => {
+    firebaseLib.signInWithPopup.mockRejectedValueOnce({ code: 'auth/popup-closed-by-user' });
     renderAt('/login');
 
-    // Create Account password mismatch
-    fireEvent.click(screen.getByRole('tab', { name: /Create Account/i }));
-    fireEvent.change(screen.getByLabelText(/Developer \/ Display Name/i), { target: { value: 'New Dev' } });
-    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'new@example.com' } });
-    fireEvent.change(document.getElementById('authPassword'), { target: { value: 'pass123' } });
-    fireEvent.change(document.getElementById('authConfirmPassword'), { target: { value: 'different' } });
-    fireEvent.submit(document.getElementById('authForm'));
-    expect(screen.getByText(/Passwords do not match\./i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/i }));
+    expect(await screen.findByText(/Google sign-in popup was closed before completing login\./i)).toBeInTheDocument();
 
-    // Forgot Password flow
-    fireEvent.click(screen.getByRole('tab', { name: /Sign In/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Forgot password\?/i }));
-    fireEvent.change(screen.getByLabelText(/Email Address/i), { target: { value: 'dev@example.com' } });
-    fireEvent.submit(document.getElementById('authForm'));
-    expect(await screen.findByText(/Password reset link sent!/i)).toBeInTheDocument();
-    expect(firebaseLib.sendPasswordResetEmail).toHaveBeenCalled();
-
-    // Google Sign-In redirects to Developer Dashboard by default
-    fireEvent.click(screen.getByRole('button', { name: /Back to Sign In/i }));
     fireEvent.click(screen.getByRole('button', { name: /Continue with Google/i }));
     expect(await screen.findByRole('heading', { name: /Welcome back, Google Dev/i })).toBeInTheDocument();
-    expect(firebaseLib.signInWithPopup).toHaveBeenCalled();
+    expect(firebaseLib.signInWithPopup).toHaveBeenCalledTimes(2);
   });
 
   it('protects /dashboard when signed out and displays owned apps, stats, bugs, and delete when signed in', async () => {
@@ -820,6 +826,7 @@ describe('MocoStore React pages, auth, and routes', () => {
         expect.objectContaining({
           client_id: DEFAULT_GOOGLE_CLIENT_ID,
           auto_select: false,
+          cancel_on_tap_outside: false,
           context: 'signin',
           itp_support: true,
           callback: expect.any(Function),
@@ -903,9 +910,11 @@ describe('MocoStore React pages, auth, and routes', () => {
       });
     });
 
+    expect(document.getElementById('googleOneTapFallback')).not.toBeInTheDocument();
     fireEvent.click(document.querySelector('#navList a[href="/apps"]'));
     expect(await screen.findByRole('heading', { name: /All Apps/i })).toBeInTheDocument();
     expect(window.google.accounts.id.prompt).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('googleOneTapFallback')).not.toBeInTheDocument();
   });
 
   it('shows friendly toast on Google One Tap credential error and deduplicates GIS script loading', async () => {
@@ -947,5 +956,167 @@ describe('MocoStore React pages, auth, and routes', () => {
     await expect(p1).rejects.toThrow(/Failed to load Google Identity Services script/i);
     await expect(p2).rejects.toThrow(/Failed to load Google Identity Services script/i);
     expect(document.querySelectorAll(`script[src="${GIS_SCRIPT_URL}"]`)).toHaveLength(0);
+  });
+
+  it('shows fallback prompt when GIS is in cooldown, hides on close, and shows again on reload while signed out', async () => {
+    window.google = {
+      accounts: {
+        id: {
+          initialize: vi.fn(),
+          prompt: vi.fn((cb) => {
+            cb({
+              isNotDisplayed: () => true,
+              getNotDisplayedReason: () => 'suppressed_by_user',
+            });
+          }),
+          cancel: vi.fn(),
+          disableAutoSelect: vi.fn(),
+        },
+      },
+    };
+
+    const firstVisit = renderAt('/');
+    expect(await screen.findByText(/Sign in to MocoStore with Google/i)).toBeInTheDocument();
+
+    // Closing hides it for the current page view without persisting across reloads
+    fireEvent.click(document.getElementById('googleOneTapCloseBtn'));
+    expect(document.getElementById('googleOneTapFallback')).not.toBeInTheDocument();
+    firstVisit.unmount();
+
+    // Simulated reload/refresh while still signed out shows the prompt again
+    const reloadVisit = renderAt('/');
+    expect(await screen.findByText(/Sign in to MocoStore with Google/i)).toBeInTheDocument();
+
+    // Clicking Continue with Google signs the user in via Firebase popup and hides the card
+    fireEvent.click(document.getElementById('googleOneTapContinueBtn'));
+    await waitFor(() => {
+      expect(firebaseLib.signInWithPopup).toHaveBeenCalledTimes(1);
+    });
+    expect(document.getElementById('googleOneTapFallback')).not.toBeInTheDocument();
+    expect((await screen.findAllByText('Google Dev')).length).toBeGreaterThanOrEqual(1);
+    reloadVisit.unmount();
+
+    // On /login, fallback floating card is omitted since LoginPage already renders Google Sign-In
+    currentMockUser = null;
+    const loginView = renderAt('/login');
+    await screen.findByRole('button', { name: /Continue with Google/i });
+    expect(document.getElementById('googleOneTapFallback')).not.toBeInTheDocument();
+    loginView.unmount();
+
+    // Immediate isSkippedMoment() (FedCM cooldown) also triggers fallback on fresh reload
+    window.google.accounts.id.prompt = vi.fn((cb) => {
+      cb({
+        isSkippedMoment: () => true,
+        getSkippedReason: () => '',
+      });
+    });
+    renderAt('/');
+    expect(await screen.findByText(/Sign in to MocoStore with Google/i)).toBeInTheDocument();
+  });
+
+  it('displays Google profile image and user details across header, dashboard, upload, edit dialog, and public profile', async () => {
+    const googleUser = {
+      uid: 'user-onetap',
+      email: 'hsmith@gmail.com',
+      displayName: 'Harry Smith',
+      photoURL: 'https://lh3.googleusercontent.com/a/harry-photo',
+      providerData: [
+        {
+          providerId: 'google.com',
+          displayName: 'Harry Smith',
+          email: 'hsmith@gmail.com',
+          photoURL: 'https://lh3.googleusercontent.com/a/harry-photo',
+        },
+      ],
+    };
+
+    // Security & helper checks: rejects unsafe photoURL and falls back cleanly
+    expect(
+      resolveUserAvatar(
+        { uid: 'bad', photoURL: 'javascript:alert(1)' },
+        null
+      )
+    ).toBe('/assets/boy.gif');
+    expect(
+      getGoogleProviderProfile({
+        providerData: [{ providerId: 'google.com', photoURL: 'https://lh3.googleusercontent.com/a/p' }],
+      }).photoUrl
+    ).toBe('https://lh3.googleusercontent.com/a/p');
+    expect(resolveUserDisplayName(googleUser, null)).toBe('Harry Smith');
+
+    // Sign in with Google on dashboard (even with legacy RTDB profile lacking photoUrl)
+    currentMockUser = googleUser;
+    mockProfiles['user-onetap'] = {
+      uid: 'user-onetap',
+      username: 'harrylegacy',
+      displayName: '',
+      gender: 'boy',
+      photoUrl: '',
+    };
+    const dashView = renderAt('/dashboard');
+
+    expect(await screen.findByRole('heading', { name: /Welcome back, Harry Smith/i })).toBeInTheDocument();
+    expect(document.getElementById('dashProfileAvatarImg')).toHaveAttribute(
+      'src',
+      'https://lh3.googleusercontent.com/a/harry-photo'
+    );
+    expect(document.querySelector('.nav-account-avatar-img')).toHaveAttribute(
+      'src',
+      'https://lh3.googleusercontent.com/a/harry-photo'
+    );
+    expect(document.querySelector('.nav-account-name')).toHaveTextContent('Harry Smith');
+    expect(screen.getByText(/hsmith@gmail\.com/i)).toBeInTheDocument();
+
+    // Edit Profile defaults to Google photo & Google display name and saves photoUrl to RTDB
+    fireEvent.click(document.getElementById('dashEditProfileBtn'));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(document.getElementById('editProfileDisplayName')).toHaveValue('Harry Smith');
+    expect(document.getElementById('editProfileAvatarGoogle')).toHaveAttribute('aria-checked', 'true');
+    expect(document.getElementById('editProfileAvatarPreview')).toHaveAttribute(
+      'src',
+      'https://lh3.googleusercontent.com/a/harry-photo'
+    );
+
+    fireEvent.change(document.getElementById('editProfileUsername'), {
+      target: { value: 'harrysmith' },
+    });
+    fireEvent.submit(document.getElementById('editProfileDialogForm'));
+
+    await waitFor(() => {
+      expect(mockProfiles['user-onetap'].photoUrl).toBe('https://lh3.googleusercontent.com/a/harry-photo');
+    });
+    dashView.unmount();
+
+    // Upload page uses Google photo instead of letter initial / default avatar
+    const uploadView = renderAt('/upload');
+    expect(await screen.findByRole('heading', { name: /List Your App/i })).toBeInTheDocument();
+    expect(document.getElementById('uploadAccountAvatarImg')).toHaveAttribute(
+      'src',
+      'https://lh3.googleusercontent.com/a/harry-photo'
+    );
+    uploadView.unmount();
+
+    // Public /dev/:username profile displays saved Google profile photo
+    const pubView = renderAt('/dev/harrysmith');
+    expect(await screen.findByRole('heading', { name: 'Harry Smith' })).toBeInTheDocument();
+    expect(document.getElementById('publicDevAvatarImg')).toHaveAttribute(
+      'src',
+      'https://lh3.googleusercontent.com/a/harry-photo'
+    );
+    pubView.unmount();
+
+    // Explicitly switching to Girl avatar overrides Google photo when saved
+    const dashSwitchView = renderAt('/dashboard');
+    await screen.findByRole('heading', { name: /Welcome back, Harry Smith/i });
+    fireEvent.click(document.getElementById('dashEditProfileBtn'));
+    fireEvent.click(await screen.findByRole('radio', { name: /Girl/i }));
+    expect(document.getElementById('editProfileAvatarPreview')).toHaveAttribute('src', '/assets/girl.gif');
+    fireEvent.submit(document.getElementById('editProfileDialogForm'));
+
+    await waitFor(() => {
+      expect(mockProfiles['user-onetap'].avatarType).toBe('gender');
+      expect(document.getElementById('dashProfileAvatarImg')).toHaveAttribute('src', '/assets/girl.gif');
+    });
+    dashSwitchView.unmount();
   });
 });

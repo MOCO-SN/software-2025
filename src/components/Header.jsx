@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useToast } from '../context/ToastContext';
+import { applyAvatarFallback, getAvatarByGender } from '../lib/avatars';
 
 export default function Header({
   searchValue,
@@ -16,7 +17,7 @@ export default function Header({
   const [localSearch, setLocalSearch] = useState('');
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, userAvatar, logout } = useAuth();
+  const { user, userAvatar, userDisplayName, userEmail, userGender, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { showToast } = useToast();
 
@@ -96,7 +97,8 @@ export default function Header({
     pathname === '/bugreports.html';
   const isLoginActive = pathname === '/login' || pathname === '/login.html';
 
-  const accountLabel = user?.displayName || user?.email?.split('@')[0] || 'Account';
+  const accountLabel = userDisplayName || 'Account';
+  const fallbackAvatar = getAvatarByGender(userGender);
   const isDark = theme === 'dark';
 
   return (
@@ -149,11 +151,13 @@ export default function Header({
             </div>
 
             {user ? (
-              <div className="nav-account-pill" title={user.email || accountLabel}>
+              <div className="nav-account-pill" title={userEmail || accountLabel}>
                 <Link to="/dashboard" className="nav-account-link">
                   <img
                     src={userAvatar}
                     alt={accountLabel}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => applyAvatarFallback(e, fallbackAvatar)}
                     className="nav-account-avatar-img"
                   />
                   <span className="nav-account-name">{accountLabel}</span>
@@ -257,6 +261,8 @@ export default function Header({
                   <img
                     src={userAvatar}
                     alt={accountLabel}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => applyAvatarFallback(e, fallbackAvatar)}
                     className="nav-account-avatar-img"
                   />
                   <span>{accountLabel}</span>

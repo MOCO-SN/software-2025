@@ -1,4 +1,4 @@
-import { isSafeHttpUrl } from '../context/AuthContext';
+import { getGoogleProviderProfile, isSafeHttpUrl } from './avatars';
 import { appChildRef, appsRef, get, profileChildRef, push, set, update } from './firebase';
 
 export const DEFAULT_CATEGORIES = [
@@ -225,14 +225,18 @@ export async function createAppListing(user, fields) {
     ownerUsername = '';
   }
 
+  const googleProfile = getGoogleProviderProfile(user);
+  const resolvedOwnerName = user.displayName || googleProfile.displayName || '';
+  const resolvedOwnerEmail = user.email || googleProfile.email || '';
+
   const payload = {
     ...check.normalized,
-    developer: check.normalized.developer || user.displayName || '',
+    developer: check.normalized.developer || resolvedOwnerName,
     views: 0,
     likes: 0,
     ownerUid: user.uid,
-    ownerEmail: user.email || '',
-    ownerName: user.displayName || '',
+    ownerEmail: resolvedOwnerEmail,
+    ownerName: resolvedOwnerName,
     ...(ownerUsername ? { ownerUsername } : {}),
     createdAt: Date.now(),
   };
@@ -272,11 +276,15 @@ export async function updateAppListing(user, appId, fields) {
     // keep existing ownerUsername
   }
 
+  const googleProfile = getGoogleProviderProfile(user);
+  const resolvedOwnerName = user.displayName || googleProfile.displayName || current.ownerName || '';
+  const resolvedOwnerEmail = user.email || googleProfile.email || current.ownerEmail || '';
+
   const updates = {
     ...check.normalized,
     ownerUid: user.uid,
-    ownerEmail: user.email || current.ownerEmail || '',
-    ownerName: user.displayName || current.ownerName || '',
+    ownerEmail: resolvedOwnerEmail,
+    ownerName: resolvedOwnerName,
     ...(ownerUsername ? { ownerUsername } : {}),
     updatedAt: Date.now(),
   };

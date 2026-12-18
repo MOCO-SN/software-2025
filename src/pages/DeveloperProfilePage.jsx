@@ -5,7 +5,12 @@ import AppCard from '../components/AppCard';
 import { isSafeHttpUrl, useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { appsRef, get } from '../lib/firebase';
-import { getAvatarByGender, getDeveloperProfileByUsername, normalizeUsername } from '../lib/profileService';
+import {
+  applyAvatarFallback,
+  getAvatarByGender,
+  getDeveloperProfileByUsername,
+  normalizeUsername,
+} from '../lib/profileService';
 import { updatePageSeo } from '../lib/seo';
 
 export default function DeveloperProfilePage() {
@@ -110,7 +115,8 @@ export default function DeveloperProfilePage() {
   };
 
   const displayName = profile?.displayName || profile?.username || 'Developer';
-  const avatarSrc = getAvatarByGender(profile?.gender);
+  const fallbackAvatar = getAvatarByGender(profile?.gender);
+  const avatarSrc = isSafeHttpUrl(profile?.photoUrl) ? profile.photoUrl.trim() : fallbackAvatar;
   const safeWebsite = isSafeHttpUrl(profile?.website) ? profile.website.trim() : '';
   const safeGithub = isSafeHttpUrl(profile?.github) ? profile.github.trim() : '';
   const isOwner = Boolean(user?.uid && profile?.uid && user.uid === profile.uid);
@@ -146,6 +152,8 @@ export default function DeveloperProfilePage() {
                       alt={displayName}
                       id="publicDevAvatarImg"
                       className="dev-showcase-bg"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => applyAvatarFallback(e, fallbackAvatar)}
                     />
                     <div className="dev-showcase-scrim" aria-hidden="true" />
 
